@@ -135,8 +135,20 @@ async function boot(): Promise<void> {
   const backTex = tex(backCanvas);
   bbg.fillStyle = COLORS.cobalt; bbg.fillRect(0, 0, TW, TH);
   bbg.fillStyle = '#fff'; bbg.textAlign = 'center'; bbg.textBaseline = 'middle';
-  bbg.font = `700 72px ${FONT_FAMILY}`; setLS(bbg, '-0.02em'); bbg.fillText('2894_', TW / 2, TH - 150);
-  const bust = new BackBust(TW / 2, TH / 2 - 90, TW * 0.5, 0.8);
+  bbg.font = `700 72px ${FONT_FAMILY}`; setLS(bbg, '-0.02em'); bbg.fillText('2894_', TW / 2, TH - 72);
+  /* datos de contacto (clicables: correo y teléfono) */
+  const CONTACT_Y = 1030;
+  bbg.globalAlpha = 0.72; bbg.font = `500 21px ${FONT_FAMILY}`; setLS(bbg, '0.22em'); bbg.fillText('CONTACTO', TW / 2, CONTACT_Y); bbg.globalAlpha = 1;
+  const links: { id: string; y: number; x0: number; x1: number }[] = [];
+  [['mailLink', 'hey@2894studio.com', CONTACT_Y + 62], ['telLink', '+34 622 016 300', CONTACT_Y + 124]].forEach(([id, txt, y]) => {
+    bbg.font = `500 42px ${FONT_FAMILY}`; setLS(bbg, '-0.01em');
+    const w = bbg.measureText(txt as string).width;
+    bbg.fillText(txt as string, TW / 2, y as number);
+    bbg.fillRect(TW / 2 - w / 2, (y as number) + 26, w, 2);
+    links.push({ id: id as string, y: y as number, x0: TW / 2 - w / 2 - 24, x1: TW / 2 + w / 2 + 24 });
+  });
+  const linkAt = (b: { x: number; y: number }): string | null => links.find((l) => b.x >= l.x0 && b.x <= l.x1 && Math.abs(b.y - l.y) < 34)?.id ?? null;
+  const bust = new BackBust(TW / 2, 505, TW * 0.42, 0.8);
   const paintBack = (): void => { bkg.drawImage(backBase, 0, 0); bust.draw(bkg); backTex.needsUpdate = true; };
   paintBack();
   void bust.init().then(paintBack).catch(() => {});
@@ -383,7 +395,7 @@ async function boot(): Promise<void> {
       if (touches.size === 2) { if (pinch0 > 0) setZoom(pinchZ * (pinchDist() / pinch0)); return; }
     }
     let overBust = false;
-    if (coverInteractive() && Math.abs(yaw) > 1.5) { const b = backPoint(); bust.setPointer(b ? b.x : null, b ? b.y : null); if (b) { holdBack = performance.now() + 2500; overBust = bust.contains(b.x, b.y); } }
+    if (coverInteractive() && Math.abs(yaw) > 1.5) { const b = backPoint(); bust.setPointer(b ? b.x : null, b ? b.y : null); if (b) { holdBack = performance.now() + 2500; overBust = linkAt(b) !== null || bust.contains(b.x, b.y); } }
     else bust.setPointer(null, null);
     if (coverInteractive()) {
       const p = coverPoint();
@@ -423,6 +435,8 @@ async function boot(): Promise<void> {
     } else if (coverInteractive()) {
       if (Math.abs(yaw) > 1.5) {                                                           // contraportada: el busto lleva a 2894.studio/busto
         const b = backPoint();
+        const lk = b ? linkAt(b) : null;
+        if (lk) { (document.getElementById(lk) as HTMLAnchorElement | null)?.click(); return; }
         if (b && bust.contains(b.x, b.y)) { bust.burst(performance.now()); (document.getElementById('bustLink') as HTMLAnchorElement | null)?.click(); }
         return;
       }
@@ -553,7 +567,7 @@ async function boot(): Promise<void> {
   };
   requestAnimationFrame(frame);
 
-  if (location.hash === '#debug') (window as unknown as Record<string, unknown>)['__carta'] = { tree, wish, note, deco, scn, state: () => state, openCard, closeCard, zoom: () => zoomT, find: (dx: number, dy: number) => { let best: { x: number; y: number; d: number } | null = null; for (let sy = 0; sy < innerHeight; sy += 3) for (let sx = 0; sx < innerWidth; sx += 3) { ptr.set((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1); const q = pagePoint(); if (!q) continue; const d = Math.hypot(q.x - dx, q.y - dy); if (!best || d < best.d) best = { x: sx, y: sy, d }; } return best; } };
+  if (location.hash === '#debug') (window as unknown as Record<string, unknown>)['__carta'] = { setYaw: (v: number) => { yaw = v; yawT = v; holdBack = performance.now() + 60000; }, tree, wish, note, deco, scn, state: () => state, openCard, closeCard, zoom: () => zoomT, find: (dx: number, dy: number) => { let best: { x: number; y: number; d: number } | null = null; for (let sy = 0; sy < innerHeight; sy += 3) for (let sx = 0; sx < innerWidth; sx += 3) { ptr.set((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1); const q = pagePoint(); if (!q) continue; const d = Math.hypot(q.x - dx, q.y - dy); if (!best || d < best.d) best = { x: sx, y: sy, d }; } return best; } };
 }
 
 boot().catch((err) => { console.error(err); const f = document.getElementById('fallback'); if (f) f.style.display = 'flex'; });

@@ -31,13 +31,6 @@ canvas.layer{position:fixed;inset:0;width:100%;height:100%;display:block}
 .btn[hidden]{display:none}
 .hint{position:fixed;z-index:3;top:max(18px,env(safe-area-inset-top));left:0;right:0;text-align:center;font:400 15px/1.4 "DM Sans",system-ui,sans-serif;color:var(--ink);opacity:.72;pointer-events:none;transition:opacity .6s ease;padding:0 16px}
 .hint.off{opacity:0}
-.tabs{position:fixed;z-index:6;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:flex;gap:4px;padding:4px;background:rgba(247,248,250,.88);border:1px solid var(--gray);border-radius:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-.tabs a{font:500 14px/1 "DM Sans",system-ui,sans-serif;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:10px;white-space:nowrap}
-.tabs a:hover{background:#fff}
-.tabs a[aria-current="page"]{background:var(--cobalt);color:#fff}
-.tabs a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-@media (max-width:760px){.hint{top:calc(max(18px,env(safe-area-inset-top)) + 54px)}}
-@media (max-width:560px){.tabs a{font-size:13px;padding:9px 11px}}
 .wm{position:fixed;z-index:3;top:max(18px,env(safe-area-inset-top));left:22px;font:700 22px/1 "DM Sans",system-ui,sans-serif;letter-spacing:-.01em;color:var(--ink)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .fallback{position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;text-align:center;padding:32px;font:400 18px/1.5 "DM Sans",sans-serif}
@@ -66,7 +59,8 @@ canvas.layer{position:fixed;inset:0;width:100%;height:100%;display:block}
 <canvas id="gl" class="layer" aria-label="Tarjeta de Navidad 3D. Pasa el ratón por el árbol de números para moverlo. Pulsa la tarjeta, o Enter, para abrirla; pulsa fuera de ella, o Escape, para cerrarla. Con + y − haces zoom." role="button" tabindex="0"></canvas>
 <canvas id="snowFront" class="layer" aria-hidden="true"></canvas>
 
-<nav class="tabs" aria-label="Versiones de la carta"><a href="index.html" aria-current="page">Tarjeta 3D</a><a href="carta.html">Carta scroll</a></nav>
+<a id="mailLink" href="mailto:hey@2894studio.com" hidden aria-hidden="true" tabindex="-1">Escríbenos</a>
+<a id="telLink" href="tel:+34622016300" hidden aria-hidden="true" tabindex="-1">Llámanos</a>
 <div class="wm" aria-hidden="true">2894_</div>
 <a id="bustLink" href="https://www.2894.studio/busto" target="_blank" rel="noopener noreferrer" hidden aria-hidden="true" tabindex="-1">Busto de 2894_</a>
 <div class="hint" id="hint">Toca la tarjeta para romper el sello y abrirla</div>
