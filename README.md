@@ -32,4 +32,4 @@ Parisienne va incrustada; DM Sans se carga desde Google Fonts.
 
 ## Contraportada
 
-Cobalt con el busto de puntos (clic: 2894.studio/busto), los datos de contacto (correo y teléfono, clicables) y el logotipo "2894_".
+Cobalt con el busto de puntos (clic: 2894.studio/busto), el correo de contacto (clicable).

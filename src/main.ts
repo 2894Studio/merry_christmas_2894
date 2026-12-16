@@ -129,26 +129,19 @@ async function boot(): Promise<void> {
   const wishTex = tex(leftComp);
   const rightTex = tex(rightComp);
 
-  /* --- contraportada: cobalt como la portada, busto de puntos (interactivo) y logotipo --- */
+  /* --- contraportada: cobalt como la portada, busto de puntos (interactivo) y correo de contacto (clicable) --- */
   const [backBase, bbg] = pageCanvas();
   const [backCanvas, bkg] = pageCanvas();
   const backTex = tex(backCanvas);
   bbg.fillStyle = COLORS.cobalt; bbg.fillRect(0, 0, TW, TH);
   bbg.fillStyle = '#fff'; bbg.textAlign = 'center'; bbg.textBaseline = 'middle';
-  bbg.font = `700 72px ${FONT_FAMILY}`; setLS(bbg, '-0.02em'); bbg.fillText('2894_', TW / 2, TH - 72);
-  /* datos de contacto (clicables: correo y teléfono) */
-  const CONTACT_Y = 1030;
-  bbg.globalAlpha = 0.72; bbg.font = `500 21px ${FONT_FAMILY}`; setLS(bbg, '0.22em'); bbg.fillText('CONTACTO', TW / 2, CONTACT_Y); bbg.globalAlpha = 1;
-  const links: { id: string; y: number; x0: number; x1: number }[] = [];
-  [['mailLink', 'hey@2894studio.com', CONTACT_Y + 62], ['telLink', '+34 622 016 300', CONTACT_Y + 124]].forEach(([id, txt, y]) => {
-    bbg.font = `500 42px ${FONT_FAMILY}`; setLS(bbg, '-0.01em');
-    const w = bbg.measureText(txt as string).width;
-    bbg.fillText(txt as string, TW / 2, y as number);
-    bbg.fillRect(TW / 2 - w / 2, (y as number) + 26, w, 2);
-    links.push({ id: id as string, y: y as number, x0: TW / 2 - w / 2 - 24, x1: TW / 2 + w / 2 + 24 });
-  });
-  const linkAt = (b: { x: number; y: number }): string | null => links.find((l) => b.x >= l.x0 && b.x <= l.x1 && Math.abs(b.y - l.y) < 34)?.id ?? null;
-  const bust = new BackBust(TW / 2, 505, TW * 0.42, 0.8);
+  const MAIL = { id: 'mailLink', txt: 'hey@2894studio.com', y: TH - 120 };
+  bbg.font = `500 42px ${FONT_FAMILY}`; setLS(bbg, '-0.01em');
+  const mailW = bbg.measureText(MAIL.txt).width;
+  bbg.fillText(MAIL.txt, TW / 2, MAIL.y);
+  bbg.fillRect(TW / 2 - mailW / 2, MAIL.y + 26, mailW, 2);
+  const linkAt = (b: { x: number; y: number }): string | null => (Math.abs(b.x - TW / 2) <= mailW / 2 + 24 && Math.abs(b.y - MAIL.y) < 34 ? MAIL.id : null);
+  const bust = new BackBust(TW / 2, 560, TW * 0.46, 0.8);
   const paintBack = (): void => { bkg.drawImage(backBase, 0, 0); bust.draw(bkg); backTex.needsUpdate = true; };
   paintBack();
   void bust.init().then(paintBack).catch(() => {});
