@@ -3,7 +3,7 @@ export const CONFIG = {
   /** Dígitos con los que se escribe el arbolito. */
   digits: '2894',
   coverKicker: 'Navidad 2026',
-  tagline: 'Discover. Apply. Grow.',
+  tagline: 'Gracias por acompañarnos',
   /** Deseo de la página izquierda: letra script construida con los dígitos del arbolito.
    *  s = tamaño relativo · c = desplazamiento del centro (fracción del ancho útil) · g = distancia de línea base a la anterior (en tamaños de Navidad). */
   wish: [
