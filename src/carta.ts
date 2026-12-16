@@ -8,6 +8,8 @@ import { Scene, SH } from './scene';
 import { BackBust } from './bust';
 import { glowCanvas, sealCanvas } from './clasp';
 import { DecodeText } from './decodeText';
+import ieUrl from '../assets/partners/ie.svg';
+import uditUrl from '../assets/partners/udit.png';
 
 /* Versión scroll de la carta: portada con el árbol, sobre que se abre al bajar, carta que sale y se despliega,
    y de pie de página el suelo con el trineo y la contraportada con el busto. Reutiliza los módulos de la tarjeta 3D. */
@@ -121,9 +123,14 @@ async function boot(): Promise<void> {
     const ly = lerp(0.3 * eh, eh / 2 - lh / 2, t), sc = lerp(s0, 1, t);
     letter.style.transform = `translateY(${ly + enter}px) scale(${sc})`;
     letter.style.opacity = a > 0.995 ? '1' : '0';
-    // mientras sigue dentro del sobre, lo que cae por debajo del borde inferior no se ve
-    const clip = Math.max(0, (ly + enter + lh * sc - (eh + enter + exit)) / sc);
-    letter.style.clipPath = clip > 0.5 ? `inset(0 0 ${clip}px 0)` : 'none';
+    // por debajo del borde superior del sobre la hoja solo se ve dentro de su silueta (nunca sobresale por los lados ni por abajo);
+    // por encima del borde está libre. Coordenadas locales de la hoja, antes de escalar.
+    const yT = (exit - ly) / sc, yB = yT + eh / sc, half = geo.ew / 2 / sc, xL = geo.lw / 2 - half, xR = geo.lw / 2 + half, pad = 90;
+    if (yT >= lh) letter.style.clipPath = 'none';
+    else {
+      const y0 = Math.max(-pad, yT), f = (n: number): string => n.toFixed(1) + 'px';
+      letter.style.clipPath = `polygon(${f(-pad)} ${f(-pad)},${f(geo.lw + pad)} ${f(-pad)},${f(geo.lw + pad)} ${f(y0)},${f(xR)} ${f(y0)},${f(xR)} ${f(yB)},${f(xL)} ${f(yB)},${f(xL)} ${f(y0)},${f(-pad)} ${f(y0)})`;
+    }
     hit.classList.toggle('on', p >= 0.92);
     // al llegar a su sitio los adornos se mecen un poco
     if (!arrived && p > 0.9) { arrived = true; if (!RM) deco.kick(); } else if (arrived && p < 0.8) arrived = false;
@@ -144,14 +151,52 @@ async function boot(): Promise<void> {
   scn.canvas.addEventListener('pointerdown', (e) => { const p = scnPt(e); scn.tap(p.x, p.y); });
   let scnOn = false;
 
-  const bustCv = $<HTMLCanvasElement>('#bustCv'), bg = ctx2d(bustCv);
-  const bust = new BackBust(bustCv.width / 2, bustCv.height / 2, 512, 0.8);
+  const bustCv = $<HTMLCanvasElement>('#bustCv'), bustA = $('#bustA'), bg = ctx2d(bustCv);
+  const bust = new BackBust(bustCv.width / 2, bustCv.height / 2, 500, 0.8);
   const paintBust = (): void => { bg.clearRect(0, 0, bustCv.width, bustCv.height); bust.draw(bg); };
   void bust.init().then(paintBust).catch(() => {});
   const bustPt = (e: PointerEvent): { x: number; y: number } => { const r = bustCv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * bustCv.width, y: ((e.clientY - r.top) / r.height) * bustCv.height }; };
-  bustCv.addEventListener('pointermove', (e) => { const p = bustPt(e); bust.setPointer(p.x, p.y); bust.setTilt((p.x / bustCv.width - 0.5) * 2, (p.y / bustCv.height - 0.5) * 1.2); });
-  bustCv.addEventListener('pointerleave', () => { bust.setPointer(null, null); bust.setTilt(0, 0); });
-  bustCv.addEventListener('click', () => bust.burst(performance.now()));
+  const tip = $('#tip');
+  const placeTip = (e: PointerEvent): void => { const w = tip.offsetWidth, x = e.clientX + 16 + w > innerWidth - 8 ? e.clientX - 16 - w : e.clientX + 16; tip.style.transform = `translate(${x}px,${e.clientY + 18}px)`; };
+  bustA.addEventListener('pointerenter', (e) => { placeTip(e); tip.classList.add('on'); });
+  bustA.addEventListener('pointermove', (e) => { const p = bustPt(e); bust.setPointer(p.x, p.y); bust.setTilt((p.x / bustCv.width - 0.5) * 2, (p.y / bustCv.height - 0.5) * 1.2); placeTip(e); });
+  bustA.addEventListener('pointerleave', () => { bust.setPointer(null, null); bust.setTilt(0, 0); tip.classList.remove('on'); });
+  bustA.addEventListener('click', () => bust.burst(performance.now()));
+
+  /* ---------------- cierre de la web: Contacto, logos y fondo que pasa de claro a cobalt con el scroll ---------------- */
+  ($<HTMLImageElement>('#logoIe')).src = ieUrl; ($<HTMLImageElement>('#logoUdit')).src = uditUrl;
+  const splits = [...document.querySelectorAll<HTMLElement>('[data-split]')];
+  const chars: { h: HTMLElement[]; start: number; step: number; dur: number; pow: number }[] = [];
+  for (const el of splits) {
+    const txt = el.dataset['split'] ?? '', hs: HTMLElement[] = [];
+    for (const c of txt) {
+      const w = document.createElement('span'); w.className = 'ch' + (c === '_' ? ' blink' : '');
+      const i = document.createElement('span'); i.textContent = c; w.appendChild(i); el.appendChild(w); hs.push(i);
+    }
+    chars.push(el.id === 'fmark' ? { h: hs, start: 1.35, step: 0.05, dur: 0.6, pow: 3 } : { h: hs, start: 1.0, step: 0.03, dur: 0.5, pow: 2 });
+  }
+  const reveals = [...document.querySelectorAll<HTMLElement>('[data-reveal]')];
+  const fwrap = $('#fwrap'), fstage = $('#fstage');
+  const STOPS = ['#C4DAFF', '#9ec5ff', '#5b8fff', '#0a46ff'].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  const INK = [11, 11, 13], CLOUD = [247, 248, 250];
+  const mix = (a: number[], b: number[], t: number): string => `rgb(${[0, 1, 2].map((i) => Math.round(lerp(a[i] ?? 0, b[i] ?? 0, t))).join(',')})`;
+  const sine = (t: number): number => -(Math.cos(Math.PI * clamp(t, 0, 1)) - 1) / 2;
+  const out = (t: number, p: number): number => 1 - Math.pow(1 - clamp(t, 0, 1), p + 1);
+  const snowEls = [$('#snowBack'), $('#snowFront')];
+  let lastQ = -1;
+  const scrub = (): void => {
+    if (RM) return;
+    const r = fwrap.getBoundingClientRect(), vh = innerHeight, top = r.top + scrollY;
+    const from = top - 0.6 * vh, to = top + r.height - vh;
+    const q = clamp((scrollY - from) / Math.max(1, to - from), 0, 1);
+    if (q === lastQ) return; lastQ = q;
+    const t = q * 2.2, u = sine(t / 1.2) * (STOPS.length - 1), k = Math.min(STOPS.length - 2, Math.floor(u));
+    snowEls.forEach((el) => { el.style.opacity = String(1 - 0.75 * sine(q * 1.5)); });
+    fstage.style.background = mix(STOPS[k] ?? [0, 0, 0], STOPS[k + 1] ?? [0, 0, 0], u - k);
+    fstage.style.color = mix(INK, CLOUD, sine((t - 0.7) / 0.5));
+    for (const c of chars) c.h.forEach((el, i) => { el.style.transform = `translateY(${(1 - out((t - c.start - i * c.step) / c.dur, c.pow)) * 110}%)`; });
+    reveals.forEach((el, i) => { const v = out((t - 1.25 - i * 0.1) / 0.4, 2); el.style.opacity = String(v); el.style.transform = `translateY(${(1 - v) * 24}px)`; });
+  };
 
   /* ---------------- bucle ---------------- */
   const vis = (el: Element, pad = 0): boolean => { const r = el.getBoundingClientRect(); return r.bottom > -pad && r.top < innerHeight + pad; };
@@ -178,6 +223,7 @@ async function boot(): Promise<void> {
       scn.update(dt);
     } else if (scnOn && !vis(ground, 600)) { scnOn = false; scn.hide(); }
 
+    if (vis(fwrap, innerHeight)) scrub();
     if (vis(bustCv) && bust.update(now)) paintBust();
 
     requestAnimationFrame(frame);
