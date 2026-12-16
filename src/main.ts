@@ -23,6 +23,9 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const K = RM ? 0.2 : 1;
 const { w: W, h: H, texW: TW, texH: TH } = PAGE;
 const TB = 0.013, TC = 0.009;
+const ANG_OPEN = (150 * Math.PI) / 180;   // reposo semiabierta: pliegue en V suave
+const EDGE = new THREE.Color(0xdfe7f8);
+const WS = 24;                            // segmentos en ancho para curvar las páginas
 
 type State = 'closed' | 'opening' | 'open' | 'folding' | 'closing';
 
@@ -151,14 +154,16 @@ async function boot(): Promise<void> {
   })();
   /** sheen: 0 = sin brillo · ±1 = satinado (el signo ajusta el sentido al verla desde delante / desde atrás). */
   const sheenU = { front: new THREE.Vector2(0.3, 0.72), back: new THREE.Vector2(0.3, 0.72) };
-  const finish = (map: THREE.Texture, sheen: 0 | 1 | -1): THREE.MeshBasicMaterial => {
+  const gut = { value: 0 };                                       // 0 cerrada · 1 abierta: intensidad del valle del lomo
+  const finish = (map: THREE.Texture, sheen: 0 | 1 | -1, spineU = -1, pageLight = 0): THREE.MeshBasicMaterial => {
     const mat = new THREE.MeshBasicMaterial({ map });
     mat.onBeforeCompile = (sh) => {
       sh.uniforms['paperTex'] = { value: paperTex };
       sh.uniforms['sheenPos'] = { value: sheen === -1 ? sheenU.back : sheenU.front };
       sh.uniforms['sheenAmt'] = { value: sheen === 0 ? 0 : 0.072 };
+      sh.uniforms['spineU'] = { value: spineU }; sh.uniforms['pageLight'] = { value: pageLight }; sh.uniforms['gutAmt'] = gut;
       sh.fragmentShader = sh.fragmentShader
-        .replace('void main() {', 'uniform sampler2D paperTex; uniform vec2 sheenPos; uniform float sheenAmt;\nvoid main() {')
+        .replace('void main() {', 'uniform sampler2D paperTex; uniform vec2 sheenPos; uniform float sheenAmt; uniform float spineU; uniform float pageLight; uniform float gutAmt;\nvoid main() {')
         .replace('#include <map_fragment>', `#include <map_fragment>
           float pp = texture2D(paperTex, vMapUv * vec2(4.0, 5.333)).r;
           float pf = texture2D(paperTex, vMapUv * vec2(1.7, 2.27) + 0.37).r;
@@ -168,7 +173,12 @@ async function boot(): Promise<void> {
           float rad = exp(-dot(sp, sp) / 0.10);
           float bnd = exp(-pow(((vMapUv.x - sheenPos.x) * 0.8 + (vMapUv.y - sheenPos.y) * 0.6) / 0.26, 2.0));
           float shn = (0.62 * rad + 0.38 * bnd) * (0.55 + 0.9 * pp);
-          diffuseColor.rgb += sheenAmt * shn;`);
+          diffuseColor.rgb += sheenAmt * shn;
+          if (spineU >= 0.0) {
+            float dg = abs(vMapUv.x - spineU);
+            float valley = exp(-pow(dg / 0.20, 1.6));
+            diffuseColor.rgb *= 1.0 - gutAmt * (0.27 * valley + 0.06 * (1.0 - dg)) + gutAmt * pageLight;
+          }`);
     };
     return mat;
   };
@@ -177,23 +187,39 @@ async function boot(): Promise<void> {
   const rig = new THREE.Group(); scene.add(rig);
   const cardG = new THREE.Group(); rig.add(cardG);
   const sideMat = new THREE.MeshBasicMaterial({ color: COLORS.cobalt });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(W, H, TB), [sideMat, sideMat, sideMat, sideMat, finish(rightTex, 0), finish(backTex, -1)]);
+  const baseGeo = new THREE.BoxGeometry(W, H, TB, WS, 1, 1), coverGeo = new THREE.BoxGeometry(W, H, TC, WS, 1, 1);
+  const baseO = Float32Array.from(baseGeo.attributes['position']!.array as ArrayLike<number>), coverO = Float32Array.from(coverGeo.attributes['position']!.array as ArrayLike<number>);
+  /** Curva leve: los bordes exteriores de cada página se levantan hacia quien mira (sign: +1 base · −1 portada). */
+  const bend = (geo: THREE.BoxGeometry, orig: Float32Array, sign: number, k: number): void => {
+    const pos = geo.attributes['position'] as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) { const u = ((orig[i * 3] ?? 0) + W / 2) / W; pos.setZ(i, (orig[i * 3 + 2] ?? 0) + sign * k * u * u); }
+    pos.needsUpdate = true; geo.computeBoundingSphere();
+  };
+  const base = new THREE.Mesh(baseGeo, [sideMat, sideMat, sideMat, sideMat, finish(rightTex, 0, 0, 0.03), finish(backTex, -1)]);
   base.position.set(W / 2, 0, 0); cardG.add(base);
   const coverOuter = finish(coverTex, 1);
-  const coverInner = finish(wishTex, 0);
+  const coverInner = finish(wishTex, 0, 1, -0.045);
   const coverSide = new THREE.MeshBasicMaterial({ color: COLORS.cobalt });
-  const cover = new THREE.Mesh(new THREE.BoxGeometry(W, H, TC), [coverSide, coverSide, coverSide, coverSide, coverOuter, coverInner]);
+  const cover = new THREE.Mesh(coverGeo, [coverSide, coverSide, coverSide, coverSide, coverOuter, coverInner]);
   cover.position.x = W / 2;
   const pivot = new THREE.Group(); pivot.position.set(0, 0, TB / 2 + TC / 2 + 0.004); pivot.add(cover); cardG.add(pivot);
 
   /* halo suave tras la tarjeta */
   const shadowTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-    if (g) { const gr = g.createRadialGradient(128, 128, 10, 128, 128, 128); gr.addColorStop(0, 'rgba(10,70,255,.26)'); gr.addColorStop(0.55, 'rgba(10,70,255,.09)'); gr.addColorStop(1, 'rgba(10,70,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+    if (g) { const gr = g.createRadialGradient(128, 128, 10, 128, 128, 128); gr.addColorStop(0, 'rgba(10,70,255,.20)'); gr.addColorStop(0.55, 'rgba(10,70,255,.07)'); gr.addColorStop(1, 'rgba(10,70,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
   shadow.position.z = -0.09; rig.add(shadow);
+  /* sombra proyectada de la tarjeta (suave, azul oscuro): da peso y separa la tarjeta del fondo */
+  const dropTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    if (g) { g.shadowColor = 'rgba(6,24,110,.62)'; g.shadowBlur = 34; g.shadowOffsetX = 300; g.fillStyle = '#000'; g.fillRect(-300 + 40, 48, 176, 160); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const drop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: dropTex, transparent: true, depthWrite: false, opacity: 0 }));
+  drop.position.z = -0.07; rig.add(drop);
 
   /* ---------- estado ---------- */
   let state: State = 'closed';
@@ -352,7 +378,7 @@ async function boot(): Promise<void> {
   addEventListener('resize', resize); resize();
 
   /* ---------- bucle ---------- */
-  let last = performance.now();
+  let last = performance.now(), lastCurl = 0;
   const frame = (now: number): void => {
     requestAnimationFrame(frame);
     if (document.hidden) { last = now; return; }
@@ -378,12 +404,16 @@ async function boot(): Promise<void> {
     if (state === 'folding' && ((now >= foldUntil && !deco.busy) || now >= foldUntil + 1500)) { deco.hide(); scn.hide(); composeLeft(); composeRight(); wishTex.needsUpdate = true; rightTex.needsUpdate = true; startTween(0, 1300, 'closing'); }
 
     /* portada */
-    const ang = openT * Math.PI * 0.997;
+    const ang = openT * ANG_OPEN;
     pivot.rotation.y = -ang;
-    pivot.position.z = lerp(TB / 2 + TC / 2 + 0.004, TB / 2 + TC / 2 - 0.019, smooth(openT));
+    pivot.position.z = lerp(TB / 2 + TC / 2 + 0.004, TB / 2 - 0.002, smooth(openT));
     coverOuter.color.setScalar(0.82 + 0.18 * Math.max(0, Math.cos(ang)));
     coverInner.color.setScalar(0.82 + 0.18 * Math.max(0, -Math.cos(ang)));
     const s = smooth(openT);
+    gut.value = s;
+    sideMat.color.set(COLORS.cobalt).lerp(EDGE, smooth(Math.min(1, openT * 1.6))); coverSide.color.copy(sideMat.color);   // al abrir, el canto se ve como papel
+    const curl = 0.11 * s;
+    if (Math.abs(curl - lastCurl) > 0.0008) { lastCurl = curl; bend(baseGeo, baseO, 1, curl); bend(coverGeo, coverO, -1, curl); }
 
     /* interior: mensajes (descifrado numérico), adornos que caen, suelo y trineo */
     if (openT > 0.5 && !noteOn && state !== 'folding' && state !== 'closing') { noteOn = true; if (!RM) note.play(now); }
@@ -403,23 +433,26 @@ async function boot(): Promise<void> {
     if (now > holdBack && now - lastDrag > 2200) yawT *= Math.pow(0.965, k);
     if (Math.abs(yawT) < 0.002) yawT = 0;
     yaw += (yawT - yaw) * Math.min(1, dt * 9);
-    rig.rotation.y = yaw + px * 0.09 * (1 - s * 0.7);
+    rig.rotation.y = yaw + px * (0.09 * (1 - s) + 0.16 * s) + (RM ? 0 : Math.sin(now / 2600) * 0.014 * s);
     if (Math.abs(yaw) > 1.2 && state === 'closed') { bust.setTilt(ptr.x, -ptr.y * 0.6); if (bust.update()) paintBack(); }
     const ry = Math.sin(rig.rotation.y);                          // el brillo satinado se desliza al girar la tarjeta
     sheenU.front.set(0.3 + ry * 0.75 - px * 0.05, 0.72 - rig.rotation.x * 0.5);
     sheenU.back.set(0.3 - ry * 0.75 + px * 0.05, 0.72);
-    rig.rotation.x = 0;
+    rig.rotation.x = -ptr.y * 0.07 * s;
+    cardG.rotation.y = -((Math.PI - ANG_OPEN) / 2) * s;           // la V queda simétrica: el lomo es el vértice
     cardG.position.x = lerp(-W / 2, 0, s);
     cardG.position.y = lerp(0, 0.16, s);
     shadow.scale.set(lerp(W * 1.55, W * 2.7, s), lerp(H * 1.2, H * 1.3, s), 1);
     shadow.position.y = lerp(-0.08, 0.0, s);
+    drop.material.opacity = s; drop.scale.set(W * 2.81, H * 1.6, 1); drop.position.set(0.12 * s, -0.22 * s - ry * 0.05, -0.07);
 
     /* cámara siempre de frente */
     const aspect = camera.aspect;
     zoomS += (zoomT - zoomS) * Math.min(1, dt * 9); panX += (panTX - panX) * Math.min(1, dt * 9); panY += (panTY - panY) * Math.min(1, dt * 9);
     if (state !== 'open' && zoomT <= 1.05) { panX *= 0.9; panY *= 0.9; }
-    const dist = lerp(fit(W * 1.05, H * 1.14, aspect), fit(W * 2.02, H * 1.2, aspect), s) / zoomS;
-    camera.position.set(panX, lerp(0.1, 0, s) + panY, dist);
+    const dist = lerp(fit(W * 1.05, H * 1.14, aspect), fit(W * 2.1, H * 1.26, aspect), s) / zoomS;
+    const pitch = 0.2 * s;                                          // vista elevada en 3/4 cuando está abierta
+    camera.position.set(panX, lerp(0.1, 0, s) + panY + dist * Math.sin(pitch), dist * Math.cos(pitch));
     camera.lookAt(panX, lerp(0, -0.04, s) + panY, 0);
 
     renderer.render(scene, camera);
