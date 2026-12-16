@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG, COLORS, FONT_FAMILY, PAGE } from './config';
 import { BackBust } from './bust';
-import { glowCanvas, spineTexture, buildClasp, type Clasp, type ClaspVariant } from './clasp';
+import { glowCanvas, spineTexture, buildClasp, type Clasp } from './clasp';
 import { Snow } from './snow';
 import { DigitTree } from './digitTree';
 import { WishField } from './wish';
@@ -230,17 +230,15 @@ async function boot(): Promise<void> {
   starGlow.position.set(lx(STAR_PX.x), ly(STAR_PX.y), TC / 2 + GAP + 0.01); cover.add(starGlow);
   /* broche sin logo en el canto derecho, a media altura: abraza portada y contraportada (3 versiones de prueba) */
   const ZF = TB / 2 + TC + 0.004, ZB = -TB / 2, CURL0 = 0.05;
-  let clasp: Clasp | null = null, hitPad: THREE.Mesh | null = null, claspV: ClaspVariant = 'A';
+  let clasp: Clasp | null = null;
   /* lomo redondeado en el borde izquierdo: relieve de libro con la tarjeta cerrada */
   const spineMat = new THREE.MeshBasicMaterial({ map: spineTexture() }), spineCap = new THREE.MeshBasicMaterial({ color: 0x1236d8 });
   const spine = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, H, 32, 1, false), [spineMat, spineCap, spineCap]);
   spine.position.set(0.02, 0, 0.004); spine.scale.set(0.034, 1, 0.032); cardG.add(spine);
-  let sealState: 'idle' | 'breaking' | 'gone' = 'idle', sealT0 = 0, sealOpened = false, shakeT = -1e9, hoverClasp = false, sealScale = 1;
-  const mountClasp = (v: ClaspVariant): void => {
+  let sealState: 'idle' | 'breaking' | 'gone' = 'idle', sealT0 = 0, sealOpened = false, hoverClasp = false, sealScale = 1;
+  const mountClasp = (): void => {
     if (clasp) { cardG.remove(clasp.group); clasp.mats.forEach((m) => m.dispose()); }
-    claspV = v; clasp = buildClasp(v, { zFront: ZF, zBack: ZB, curl: CURL0, W, glow: glowT, aniso: maxAniso });
-    hitPad = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), new THREE.MeshBasicMaterial({ visible: false }));
-    hitPad.position.set(-0.2, 0, ZF + 0.012); clasp.group.add(hitPad);
+    clasp = buildClasp({ zFront: ZF, zBack: ZB, curl: CURL0, W, glow: glowT, aniso: maxAniso });
     clasp.group.position.set(W, 0, CURL0); cardG.add(clasp.group);
     sealState = 'idle'; sealScale = 1; sealOpened = false;
   };
@@ -248,19 +246,7 @@ async function boot(): Promise<void> {
     treePlane.visible = v; treeShadow.visible = v;
     if (clasp) clasp.group.visible = v && sealState !== 'gone'; starGlow.visible = v && sealState !== 'gone';
   };
-  mountClasp('A');
-  /* selector de prueba (solo en esta exploración): comparar las tres versiones del broche */
-  const picker = document.createElement('div');
-  picker.setAttribute('style', 'position:fixed;left:16px;bottom:16px;z-index:6;display:flex;gap:6px;align-items:center;font:500 13px "DM Sans",system-ui,sans-serif;color:#0a1a5c;background:rgba(255,255,255,.88);padding:6px 8px;border-radius:12px;box-shadow:0 2px 10px rgba(20,50,160,.15)');
-  picker.innerHTML = '<span style="padding:0 4px">Broche de prueba</span>';
-  const pickBtns = (['A', 'B', 'C'] as const).map((v) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = v === 'A' ? 'A · Lacre' : v === 'B' ? 'B · Banda' : 'C · Correa';
-    b.setAttribute('style', 'border:0;border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer;background:#e7edff;color:#0a1a5c');
-    b.addEventListener('click', (e) => { e.stopPropagation(); if (state === 'closed') { mountClasp(v); paintPick(); } });
-    picker.appendChild(b); return [v, b] as const;
-  });
-  const paintPick = (): void => pickBtns.forEach(([v, b]) => { b.style.background = v === claspV ? '#1a42ee' : '#e7edff'; b.style.color = v === claspV ? '#fff' : '#0a1a5c'; });
-  paintPick(); document.body.appendChild(picker);
+  mountClasp();
 
   /* halo suave tras la tarjeta */
   const shadowTex = (() => {
@@ -351,7 +337,7 @@ async function boot(): Promise<void> {
   const overClasp = (): boolean => {
     if (sealState !== 'idle') return false;
     ray.setFromCamera(ptr, camera);
-    if (hitPad && ray.intersectObject(hitPad, false).length) return true;
+    if (clasp && ray.intersectObject(clasp.hit, false).length) return true;
     const p = coverPoint();
     return !!p && Math.hypot(p.x - STAR_PX.x, p.y - STAR_PX.y) < 75;
   };
@@ -361,8 +347,6 @@ async function boot(): Promise<void> {
     if (RM) { sealState = 'gone'; floatLayers(true); openCard(); return; }
     sealState = 'breaking'; sealT0 = performance.now(); sealOpened = false;
   };
-  /** Clic en la tarjeta fuera del broche: el sello se sacude para señalar dónde pulsar. */
-  const nudge = (): void => { shakeT = performance.now(); };
   /** Punto de la contraportada bajo el puntero, en px de textura (o null). */
   const backPoint = (): { x: number; y: number } | null => {
     ray.setFromCamera(ptr, camera);
@@ -418,7 +402,7 @@ async function boot(): Promise<void> {
         if (coverInteractive()) { const lim = state === 'closed' ? Math.PI : 0.75; yawT = clamp(yawT + dx * 0.0065, -lim, lim); lastDrag = performance.now(); }
       }
     } else if (coverInteractive()) {
-      cv.classList.toggle('pointer', sealState === 'idle' ? hoverClasp : (hoverTree || coverPoint() !== null));
+      cv.classList.toggle('pointer', hoverTree || coverPoint() !== null);
     }
   });
   cv.addEventListener('pointerup', (e) => {
@@ -435,10 +419,7 @@ async function boot(): Promise<void> {
     } else if (coverInteractive()) {
       if (Math.abs(yaw) > 1.5) return;
       const p = coverPoint();
-      if (sealState === 'idle') {                                                            // primera apertura: hay que romper el sello
-        if (overClasp()) breakSeal(); else if (p) { if (tree.contains(p.x, p.y)) tree.shockwave(p.x, p.y); nudge(); }
-        return;
-      }
+      if (sealState === 'idle') { if (p) breakSeal(); return; }                              // primera apertura: cualquier clic rompe el sello y abre
       if (p) { if (tree.contains(p.x, p.y)) tree.shockwave(p.x, p.y); openCard(); }
     }
   });
@@ -511,9 +492,9 @@ async function boot(): Promise<void> {
     if (sealState !== 'gone' && openT < 0.55) {
       const tt = now / 1000;
       if (sealState === 'idle' && clasp) {
-        const pulse = RM ? 0 : Math.sin(tt * 3.2), hv = hoverClasp ? 1 : 0, since = now - shakeT;
+        const pulse = RM ? 0 : Math.sin(tt * 3.2), hv = hoverClasp ? 1 : 0;
         sealScale += (1 + 0.025 * pulse + 0.07 * hv - sealScale) * Math.min(1, dt * 12);
-        clasp.group.scale.setScalar(sealScale); clasp.group.position.set(W, since < 700 ? Math.sin(since / 45) * 0.035 * (1 - since / 700) : 0, CURL0 * (1 - s));
+        clasp.group.scale.setScalar(sealScale); clasp.group.position.set(W, 0, CURL0 * (1 - s));
         (clasp.halo.material as THREE.MeshBasicMaterial).opacity = 0.1 + (RM ? 0.08 : 0.2 * (0.5 + 0.5 * Math.sin(tt * 3.2))) + 0.22 * hv;
         (starGlow.material as THREE.MeshBasicMaterial).opacity = 0.22 + (RM ? 0 : 0.3 * (0.5 + 0.5 * Math.sin(tt * 3.2))) + 0.25 * hv;
       } else if (clasp) {
