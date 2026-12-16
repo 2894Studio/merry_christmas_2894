@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG, COLORS, FONT_FAMILY, PAGE } from './config';
-import { paintBust } from './bust';
+import { BackBust } from './bust';
 import { Snow } from './snow';
 import { DigitTree } from './digitTree';
 import { WishField } from './wish';
@@ -114,14 +114,17 @@ async function boot(): Promise<void> {
   const wishTex = tex(leftComp);
   const rightTex = tex(rightComp);
 
-  /* --- contraportada: cobalt como la portada, sólo el logotipo centrado --- */
+  /* --- contraportada: cobalt como la portada, busto de puntos (interactivo) y logotipo --- */
+  const [backBase, bbg] = pageCanvas();
   const [backCanvas, bkg] = pageCanvas();
   const backTex = tex(backCanvas);
-  bkg.fillStyle = COLORS.cobalt; bkg.fillRect(0, 0, TW, TH);
-  bkg.fillStyle = '#fff'; bkg.textAlign = 'center'; bkg.textBaseline = 'middle';
-  bkg.font = `700 72px ${FONT_FAMILY}`; setLS(bkg, '-0.02em'); bkg.fillText('2894_', TW / 2, TH - 150);
-  backTex.needsUpdate = true;
-  void paintBust(bkg, TW / 2, TH / 2 - 90, TW * 0.5, 0.8).then(() => { backTex.needsUpdate = true; }).catch(() => {});
+  bbg.fillStyle = COLORS.cobalt; bbg.fillRect(0, 0, TW, TH);
+  bbg.fillStyle = '#fff'; bbg.textAlign = 'center'; bbg.textBaseline = 'middle';
+  bbg.font = `700 72px ${FONT_FAMILY}`; setLS(bbg, '-0.02em'); bbg.fillText('2894_', TW / 2, TH - 150);
+  const bust = new BackBust(TW / 2, TH / 2 - 90, TW * 0.5, 0.8);
+  const paintBack = (): void => { bkg.drawImage(backBase, 0, 0); bust.draw(bkg); backTex.needsUpdate = true; };
+  paintBack();
+  void bust.init().then(paintBack).catch(() => {});
 
   /* --- acabado: textura de papel en todas las caras + brillo satinado mate en portada y contraportada --- */
   const paperTex = (() => {
@@ -259,6 +262,13 @@ async function boot(): Promise<void> {
     if (!hit || !hit.uv || hit.face?.materialIndex !== 4) return null;
     return { x: hit.uv.x * TW, y: (1 - hit.uv.y) * TH };
   };
+  /** Punto de la contraportada bajo el puntero, en px de textura (o null). */
+  const backPoint = (): { x: number; y: number } | null => {
+    ray.setFromCamera(ptr, camera);
+    const hit = ray.intersectObject(base, false)[0];
+    if (!hit || !hit.uv || hit.face?.materialIndex !== 5) return null;
+    return { x: hit.uv.x * TW, y: (1 - hit.uv.y) * TH };
+  };
   /** Punto de la página abierta bajo el puntero: lado, coordenadas de página (px de textura) y de doble página. */
   const pagePoint = (): { side: 'L' | 'R'; px: number; py: number; x: number; y: number } | null => {
     ray.setFromCamera(ptr, camera);
@@ -284,6 +294,8 @@ async function boot(): Promise<void> {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size === 2) { if (pinch0 > 0) setZoom(pinchZ * (pinchDist() / pinch0)); return; }
     }
+    if (coverInteractive() && Math.abs(yaw) > 1.5) { const b = backPoint(); bust.setPointer(b ? b.x : null, b ? b.y : null); if (b) holdBack = performance.now() + 2500; }
+    else bust.setPointer(null, null);
     if (coverInteractive()) {
       const p = coverPoint();
       if (p) { tree.setPointer(p.x, p.y, e.timeStamp); hoverTree = tree.contains(p.x, p.y); } else { tree.setPointer(null, null, e.timeStamp); hoverTree = false; }
@@ -324,7 +336,7 @@ async function boot(): Promise<void> {
       if (p) { if (tree.contains(p.x, p.y)) tree.shockwave(p.x, p.y); openCard(); }
     }
   });
-  cv.addEventListener('pointerleave', () => { wish.setPointer(null, null); deco.setPointer(null, null); tree.setPointer(null, null, 0); hoverTree = false; });
+  cv.addEventListener('pointerleave', () => { bust.setPointer(null, null); wish.setPointer(null, null); deco.setPointer(null, null); tree.setPointer(null, null, 0); hoverTree = false; });
   cv.addEventListener('pointercancel', (e) => { touches.delete(e.pointerId); down = null; cv.classList.remove('grabbing'); });
 
   /* ---------- ajuste de pantalla ---------- */
@@ -392,6 +404,7 @@ async function boot(): Promise<void> {
     if (Math.abs(yawT) < 0.002) yawT = 0;
     yaw += (yawT - yaw) * Math.min(1, dt * 9);
     rig.rotation.y = yaw + px * 0.09 * (1 - s * 0.7);
+    if (Math.abs(yaw) > 1.2 && state === 'closed') { bust.setTilt(ptr.x, -ptr.y * 0.6); if (bust.update()) paintBack(); }
     const ry = Math.sin(rig.rotation.y);                          // el brillo satinado se desliza al girar la tarjeta
     sheenU.front.set(0.3 + ry * 0.75 - px * 0.05, 0.72 - rig.rotation.x * 0.5);
     sheenU.back.set(0.3 - ry * 0.75 + px * 0.05, 0.72);
