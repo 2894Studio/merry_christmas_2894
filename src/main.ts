@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG, COLORS, FONT_FAMILY, PAGE } from './config';
 import { BackBust } from './bust';
+import { sealCanvas, glowCanvas, ringCanvas, spineTexture } from './clasp';
 import { Snow } from './snow';
 import { DigitTree } from './digitTree';
 import { WishField } from './wish';
@@ -25,8 +26,9 @@ const { w: W, h: H, texW: TW, texH: TH } = PAGE;
 const TB = 0.013, TC = 0.009;
 const ANG_OPEN = (150 * Math.PI) / 180;   // reposo semiabierta: pliegue en V suave
 const EDGE = new THREE.Color(0xdfe7f8);
-const REST_Y = -0.24, REST_X = -0.09;      // pose de reposo de la tarjeta cerrada (3/4)
-const GAP = 0.2;                          // el árbol flota a esta distancia por delante de la portada
+const REST_Y = 0.22, REST_X = -0.09;      // pose de reposo de la tarjeta cerrada (3/4)
+const GAP = 0.2;
+const SEAL_PX = { x: 872, y: 190 }, STAR_PX = { x: 512, y: 292 };   // posición (px de portada) del sello y de la estrella                          // el árbol flota a esta distancia por delante de la portada
 const WS = 24;                            // segmentos en ancho para curvar las páginas
 
 type State = 'closed' | 'opening' | 'open' | 'folding' | 'closing';
@@ -182,8 +184,8 @@ async function boot(): Promise<void> {
           float shn = (0.62 * rad + 0.38 * bnd) * (0.55 + 0.9 * pp);
           diffuseColor.rgb += sheenAmt * shn;
           if (uCrease > 0.5) {
-            float cr = exp(-pow(vMapUv.x / 0.010, 2.0));
-            float hl = exp(-pow((vMapUv.x - 0.020) / 0.007, 2.0));
+            float cr = exp(-pow((vMapUv.x - 0.036) / 0.0055, 2.0));
+            float hl = exp(-pow((vMapUv.x - 0.046) / 0.007, 2.0));
             diffuseColor.rgb *= 1.0 - 0.22 * cr + 0.07 * hl + 0.10 * (0.5 - vMapUv.x * 0.6 - (1.0 - vMapUv.y) * 0.4);
           }
           if (spineU >= 0.0) {
@@ -220,7 +222,36 @@ async function boot(): Promise<void> {
   treePlane.position.set(0, 0, TC / 2 + GAP); cover.add(treePlane);
   const treeShadow = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: shTex, color: 0x03104a, transparent: true, opacity: 0.42, depthWrite: false }));
   treeShadow.position.set(0.1, -0.15, TC / 2 + 0.012); cover.add(treeShadow);
-  const floatLayers = (v: boolean): void => { treePlane.visible = v; treeShadow.visible = v; };
+  const lx = (px: number): number => (px / TW - 0.5) * W, ly = (py: number): number => (0.5 - py / TH) * H;
+  const cvTex = (c: HTMLCanvasElement): THREE.CanvasTexture => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; return t; };
+  /* estrella que late: resplandor sobre la estrella del árbol */
+  const glowT = cvTex(glowCanvas());
+  const starGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ map: glowT, transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }));
+  starGlow.position.set(lx(STAR_PX.x), ly(STAR_PX.y), TC / 2 + GAP + 0.01); cover.add(starGlow);
+  /* sello de lacre con "2894_": se rompe para abrir la tarjeta la primera vez */
+  const sealC = sealCanvas(FONT_FAMILY), SEAL = 0.46;
+  const sealG = new THREE.Group(); sealG.position.set(lx(SEAL_PX.x), ly(SEAL_PX.y), TC / 2 + 0.06); cover.add(sealG);
+  const sealShadow = new THREE.Mesh(new THREE.PlaneGeometry(SEAL * 1.5, SEAL * 1.5), new THREE.MeshBasicMaterial({ map: glowT, color: 0x020a50, transparent: true, opacity: 0.5, depthWrite: false }));
+  sealShadow.position.set(0.025, -0.035, -0.045); sealG.add(sealShadow);
+  const ring = new THREE.Mesh(new THREE.PlaneGeometry(SEAL * 1.6, SEAL * 1.6), new THREE.MeshBasicMaterial({ map: cvTex(ringCanvas()), transparent: true, opacity: 0, depthWrite: false }));
+  ring.position.z = -0.01; sealG.add(ring);
+  const sealMesh = new THREE.Mesh(new THREE.PlaneGeometry(SEAL, SEAL), new THREE.MeshBasicMaterial({ map: cvTex(sealC), transparent: true, depthWrite: false }));
+  sealG.add(sealMesh);
+  const halfOf = (side: 0 | 1): THREE.Mesh => {                      // mitades del sello (para romperlo)
+    const t = cvTex(sealC); t.repeat.set(0.5, 1); t.offset.set(side * 0.5, 0);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(SEAL / 2, SEAL), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+    m.position.x = side === 0 ? -SEAL / 4 : SEAL / 4; m.position.z = 0.004; m.visible = false; sealG.add(m); return m;
+  };
+  const halfL = halfOf(0), halfR = halfOf(1);
+  /* lomo redondeado en el borde izquierdo: relieve de libro con la tarjeta cerrada */
+  const spineMat = new THREE.MeshBasicMaterial({ map: spineTexture() }), spineCap = new THREE.MeshBasicMaterial({ color: 0x1236d8 });
+  const spine = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, H, 32, 1, false), [spineMat, spineCap, spineCap]);
+  spine.position.set(0.02, 0, 0.004); spine.scale.set(0.034, 1, 0.032); cardG.add(spine);
+  let sealState: 'idle' | 'breaking' | 'gone' = 'idle', sealT0 = 0, sealOpened = false, shakeT = -1e9, hoverClasp = false, sealScale = 1;
+  const floatLayers = (v: boolean): void => {
+    treePlane.visible = v; treeShadow.visible = v;
+    sealG.visible = v && sealState !== 'gone'; starGlow.visible = v && sealState !== 'gone';
+  };
 
   /* halo suave tras la tarjeta */
   const shadowTex = (() => {
@@ -259,7 +290,7 @@ async function boot(): Promise<void> {
     state = 'folding'; foldUntil = performance.now() + 1000 * K;
   };
   cv.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (state === 'closed') openCard(); else closeCard(); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (state === 'closed') { if (sealState === 'idle') breakSeal(); else openCard(); } else closeCard(); }
     else if (e.key === 'Escape') closeCard();
   });
 
@@ -307,6 +338,23 @@ async function boot(): Promise<void> {
     if (hit.object === cover && hit.face?.materialIndex !== 4) return null;
     return { x: hit.uv.x * TW, y: (1 - hit.uv.y) * TH };
   };
+  /** ¿El puntero está sobre el sello o sobre la estrella (el broche de la primera apertura)? */
+  const overClasp = (): boolean => {
+    if (sealState !== 'idle') return false;
+    ray.setFromCamera(ptr, camera);
+    if (ray.intersectObject(sealMesh, false).length) return true;
+    const p = coverPoint();
+    return !!p && Math.hypot(p.x - STAR_PX.x, p.y - STAR_PX.y) < 75;
+  };
+  const breakSeal = (): void => {
+    if (sealState !== 'idle' || state !== 'closed') return;
+    hideHint(); tree.shockwave(STAR_PX.x, STAR_PX.y, 700);            // el árbol se "enciende"
+    if (RM) { sealState = 'gone'; floatLayers(true); openCard(); return; }
+    sealState = 'breaking'; sealT0 = performance.now(); sealOpened = false;
+    sealMesh.visible = false; sealShadow.visible = false; halfL.visible = halfR.visible = true;
+  };
+  /** Clic en la tarjeta fuera del broche: el sello se sacude para señalar dónde pulsar. */
+  const nudge = (): void => { shakeT = performance.now(); };
   /** Punto de la contraportada bajo el puntero, en px de textura (o null). */
   const backPoint = (): { x: number; y: number } | null => {
     ray.setFromCamera(ptr, camera);
@@ -344,6 +392,7 @@ async function boot(): Promise<void> {
     if (coverInteractive()) {
       const p = coverPoint();
       if (p) { tree.setPointer(p.x, p.y, e.timeStamp); hoverTree = tree.contains(p.x, p.y); } else { tree.setPointer(null, null, e.timeStamp); hoverTree = false; }
+      hoverClasp = overClasp();
     }
     if (state === 'open' || (state === 'opening' && openT > 0.9)) {
       const p = pagePoint();
@@ -361,7 +410,7 @@ async function boot(): Promise<void> {
         if (coverInteractive()) { const lim = state === 'closed' ? Math.PI : 0.75; yawT = clamp(yawT + dx * 0.0065, -lim, lim); lastDrag = performance.now(); }
       }
     } else if (coverInteractive()) {
-      cv.classList.toggle('pointer', hoverTree || coverPoint() !== null);
+      cv.classList.toggle('pointer', sealState === 'idle' ? hoverClasp : (hoverTree || coverPoint() !== null));
     }
   });
   cv.addEventListener('pointerup', (e) => {
@@ -378,10 +427,14 @@ async function boot(): Promise<void> {
     } else if (coverInteractive()) {
       if (Math.abs(yaw) > 1.5) return;
       const p = coverPoint();
+      if (sealState === 'idle') {                                                            // primera apertura: hay que romper el sello
+        if (overClasp()) breakSeal(); else if (p) { if (tree.contains(p.x, p.y)) tree.shockwave(p.x, p.y); nudge(); }
+        return;
+      }
       if (p) { if (tree.contains(p.x, p.y)) tree.shockwave(p.x, p.y); openCard(); }
     }
   });
-  cv.addEventListener('pointerleave', () => { bust.setPointer(null, null); wish.setPointer(null, null); deco.setPointer(null, null); tree.setPointer(null, null, 0); hoverTree = false; });
+  cv.addEventListener('pointerleave', () => { hoverClasp = false; bust.setPointer(null, null); wish.setPointer(null, null); deco.setPointer(null, null); tree.setPointer(null, null, 0); hoverTree = false; });
   cv.addEventListener('pointercancel', (e) => { touches.delete(e.pointerId); down = null; cv.classList.remove('grabbing'); });
 
   /* ---------- ajuste de pantalla ---------- */
@@ -445,6 +498,32 @@ async function boot(): Promise<void> {
       if (wish.dirty || note.dirty || deco.dirtyL || scn.dirtyL) { wish.dirty = note.dirty = deco.dirtyL = scn.dirtyL = false; composeLeft(); wishTex.needsUpdate = true; }
       if (deco.dirtyR || scn.dirtyR) { deco.dirtyR = scn.dirtyR = false; composeRight(); rightTex.needsUpdate = true; }
     }
+
+    /* sello y estrella: llamada a la acción de la primera apertura */
+    if (sealState !== 'gone' && openT < 0.55) {
+      const tt = now / 1000;
+      if (sealState === 'idle') {
+        const pulse = RM ? 0 : Math.sin(tt * 3.2), hv = hoverClasp ? 1 : 0, since = now - shakeT;
+        sealScale += (1 + 0.04 * pulse + 0.1 * hv - sealScale) * Math.min(1, dt * 12);
+        sealG.scale.setScalar(sealScale);
+        sealG.rotation.z = since < 700 ? Math.sin(since / 45) * 0.22 * (1 - since / 700) : 0;
+        const ph = RM ? 0 : (now % 2200) / 2200;
+        ring.scale.setScalar(0.9 + 0.55 * ph); (ring.material as THREE.MeshBasicMaterial).opacity = RM ? 0 : 0.5 * (1 - ph);
+        (starGlow.material as THREE.MeshBasicMaterial).opacity = 0.22 + (RM ? 0 : 0.3 * (0.5 + 0.5 * Math.sin(tt * 3.2))) + 0.25 * hv;
+      } else {
+        const u = clamp((now - sealT0) / 700, 0, 1);
+        if (!sealOpened && now - sealT0 > 380) { sealOpened = true; openCard(); }
+        halfL.position.set(-SEAL / 4 - 0.26 * u, 0.06 * u - 0.75 * u * u, 0.004); halfL.rotation.z = 0.95 * u;
+        halfR.position.set(SEAL / 4 + 0.26 * u, 0.06 * u - 0.75 * u * u, 0.004); halfR.rotation.z = -0.95 * u;
+        (halfL.material as THREE.MeshBasicMaterial).opacity = (halfR.material as THREE.MeshBasicMaterial).opacity = 1 - u;
+        ring.scale.setScalar(1 + 3.2 * u); (ring.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - u);
+        (starGlow.material as THREE.MeshBasicMaterial).opacity = Math.min(1, 0.6 + 1.2 * u) * (1 - u * u);
+        if (u >= 1) { sealState = 'gone'; floatLayers(openT < 0.55); }
+      }
+    }
+
+    /* lomo redondeado: se funde al abrir */
+    spine.visible = s < 0.97; spine.scale.set(0.034 * (1 - s), 1, 0.032 * (1 - s));
 
     /* árbol de dígitos */
     if (openT < 0.5) { tree.update(dt, now); paintCover(now); }
