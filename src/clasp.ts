@@ -39,39 +39,81 @@ const tx = (c: HTMLCanvasElement, aniso: number, flip = false): THREE.CanvasText
   if (flip) { t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1; }
   return t;
 };
-/** Medio disco de lacre rojo brillante: borde grueso, centro hundido y contorno irregular (el canto queda en el borde derecho del canvas). */
-function drawSeal(g: CanvasRenderingContext2D, m: number, cy: number): void {
-  const poly = (r0: number, wob: number): void => {
-    const N = 15; g.beginPath();
-    for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI * 2 + 0.2, r = r0 + wob * Math.sin(a * 3 + 1) + wob * 0.6 * Math.sin(a * 5 + 2); const x = m + Math.cos(a) * r, y = cy + Math.sin(a) * r; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
-    g.closePath();
+/* ---------- lacre: mapa de alturas + iluminación por píxel (reborde grueso y facetado, centro hundido, barniz brillante) ---------- */
+let sealImg: HTMLCanvasElement | null = null;
+function renderSeal(): HTMLCanvasElement {
+  if (sealImg) return sealImg;
+  const S = 2, N = 256 * S, c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d') as CanvasRenderingContext2D, img = g.createImageData(N, N), d = img.data;
+  let seed = 1894; const rnd = (): number => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  // contorno poligonal irregular (como el modelo de referencia: bajo número de caras, algo deformado)
+  const V = 17, vx: number[] = [], vy: number[] = [];
+  for (let i = 0; i < V; i++) { const a = (i / V) * Math.PI * 2 + 0.35, r = 114 + (rnd() - 0.5) * 5 + 4 * Math.sin(a * 2 + 1); vx.push(Math.cos(a) * r); vy.push(Math.sin(a) * r); }
+  // ruido de valor suave para irregularidades del fondo
+  const G = 24, grid = Array.from({ length: (G + 1) * (G + 1) }, () => rnd());
+  const noise = (x: number, y: number): number => { const u = (x / 256 + 0.5) * G, v = (y / 256 + 0.5) * G, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, su = fu * fu * (3 - 2 * fu), sv = fv * fv * (3 - 2 * fv);
+    const w = (n: number): number => ((n % G) + G) % G, q = (a: number, b: number): number => grid[w(b) * (G + 1) + w(a)] as number;
+    return (q(i, j) * (1 - su) + q(i + 1, j) * su) * (1 - sv) + (q(i, j + 1) * (1 - su) + q(i + 1, j + 1) * su) * sv; };
+  const sm = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // distancia con signo al polígono (positiva dentro)
+  const sdist = (x: number, y: number): number => {
+    let best = 1e9, inside = false;
+    for (let i = 0, j = V - 1; i < V; j = i++) {
+      const xi = vx[i] as number, yi = vy[i] as number, xj = vx[j] as number, yj = vy[j] as number;
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      const ex = xj - xi, ey = yj - yi, t = Math.min(1, Math.max(0, ((x - xi) * ex + (y - yi) * ey) / (ex * ex + ey * ey))), dx = x - (xi + ex * t), dy = y - (yi + ey * t);
+      best = Math.min(best, dx * dx + dy * dy);
+    }
+    return inside ? Math.sqrt(best) : -Math.sqrt(best);
   };
-  // cuerpo: rojo profundo con volumen de arriba-izquierda a abajo-derecha
-  poly(118, 4);
-  let gr = g.createRadialGradient(m - 40, cy - 46, 6, m, cy, 126); gr.addColorStop(0, '#f0485a'); gr.addColorStop(0.45, '#d4152c'); gr.addColorStop(1, '#6d0614');
-  g.fillStyle = gr; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(60,0,8,.55)'; g.stroke();
-  // reborde: línea de luz exterior y sombra bajo el borde
-  g.save(); poly(118, 4); g.clip();
-  g.lineWidth = 7; g.strokeStyle = 'rgba(255,150,160,.55)'; g.beginPath(); g.arc(m, cy, 108, Math.PI * 0.95, Math.PI * 1.62); g.stroke();
-  g.lineWidth = 6; g.strokeStyle = 'rgba(70,0,10,.5)'; g.beginPath(); g.arc(m, cy, 100, Math.PI * 0.1, Math.PI * 0.75); g.stroke();
-  g.restore();
-  // centro hundido: pared interior (luz en el lado opuesto) y fondo liso
-  g.beginPath(); g.arc(m, cy, 80, 0, Math.PI * 2);
-  gr = g.createLinearGradient(m - 60, cy - 70, m + 60, cy + 70); gr.addColorStop(0, '#7e0818'); gr.addColorStop(0.5, '#b50f25'); gr.addColorStop(1, '#e23a4c');
-  g.fillStyle = gr; g.fill();
-  g.lineWidth = 5; g.strokeStyle = 'rgba(255,170,178,.6)'; g.beginPath(); g.arc(m, cy, 79, Math.PI * 0.05, Math.PI * 0.62); g.stroke();
-  g.lineWidth = 5; g.strokeStyle = 'rgba(60,0,10,.6)'; g.beginPath(); g.arc(m, cy, 79, Math.PI * 1.05, Math.PI * 1.62); g.stroke();
-  g.beginPath(); g.arc(m, cy, 66, 0, Math.PI * 2); gr = g.createRadialGradient(m - 20, cy - 24, 4, m, cy, 70); gr.addColorStop(0, '#e03246'); gr.addColorStop(1, '#b50f25'); g.fillStyle = gr; g.fill();
-  // brillos especulares y pequeños arañazos
-  g.fillStyle = 'rgba(255,255,255,.42)'; g.beginPath(); g.ellipse(m - 44, cy - 52, 16, 5, -0.7, 0, Math.PI * 2); g.fill();
-  g.lineWidth = 1.2; g.strokeStyle = 'rgba(255,255,255,.35)';
-  for (let i = 0; i < 7; i++) { const x = m - 52 + i * 5, y = cy - 28 + (i % 3) * 7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 9, y - 4); g.stroke(); }
+  const PIT = 79, H = 16;
+  const height = (x: number, y: number): { h: number; dist: number } => {
+    const dist = sdist(x, y);
+    if (dist <= 0) return { h: 0, dist };
+    const r = Math.hypot(x, y), edge = Math.sqrt(1 - Math.pow(1 - Math.min(1, dist / 15), 2));   // borde exterior redondeado
+    let h = H * edge * (1 + 0.1 * Math.sin(Math.PI * Math.min(1, Math.max(0, (r - PIT) / 38))));  // cresta algo abombada
+    const pr = PIT + (noise(x * 0.8, y * 0.8) - 0.5) * 3.5;                                         // borde del hueco, algo irregular
+    h -= H * 0.62 * (1 - sm(pr - 9, pr + 6, r)) * edge;                                            // centro hundido con pared inclinada
+    if (r < pr) h += (noise(x * 1.1 + 40, y * 1.1) - 0.5) * 0.5 + (noise(x * 7, y * 7) - 0.5) * 0.06; // fondo casi liso con ondulaciones y motas
+    return { h, dist };
+  };
+  const hm = new Float32Array(N * N), dm = new Float32Array(N * N);
+  for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) { const r = height((px + 0.5) / S - 128, (py + 0.5) / S - 128); hm[py * N + px] = r.h; dm[py * N + px] = r.dist; }
+  const L = (() => { const x = -0.55, y = -0.62, z = 0.56, n = Math.hypot(x, y, z); return [x / n, y / n, z / n]; })() as [number, number, number];
+  const Hh: [number, number, number] = (() => { const x = L[0], y = L[1], z = L[2] + 1, n = Math.hypot(x, y, z); return [x / n, y / n, z / n]; })();
+  const K = 1.7 / S;   // escala de altura → pendiente (más alto = más relieve)
+  for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
+    const i = py * N + px, o = i * 4, dist = dm[i] as number;
+    if (dist < -1) { d[o + 3] = 0; continue; }
+    const hl = hm[py * N + Math.max(0, px - 1)] as number, hr = hm[py * N + Math.min(N - 1, px + 1)] as number, hu = hm[Math.max(0, py - 1) * N + px] as number, hd = hm[Math.min(N - 1, py + 1) * N + px] as number;
+    let nx = -(hr - hl) * K, ny = -(hd - hu) * K, nz = 1; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+    const x = (px + 0.5) / S - 128, y = (py + 0.5) / S - 128, r = Math.hypot(x, y), h = hm[i] as number;
+    const diff = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
+    const sp = Math.max(0, nx * Hh[0] + ny * Hh[1] + nz * Hh[2]);
+    const spec = Math.pow(sp, 90) * 1.0 + Math.pow(sp, 12) * 0.3;
+    const fres = Math.pow(1 - nz, 2.2) * 0.35;
+    // oclusión: las paredes del hueco y la base del reborde quedan más oscuras; el borde exterior también
+    const ao = (1 - 0.38 * (1 - sm(PIT - 18, PIT + 2, r)) * sm(PIT - 40, PIT - 8, r) * 0.0) * (0.78 + 0.22 * sm(0, 16, dist)) * (1 - 0.25 * sm(PIT - 3, PIT - 14, r) * (h > 4 ? 0 : 1));
+    const lit = 0.26 + 0.86 * diff;
+    // rojo de lacre: más saturado en sombra, más anaranjado donde la luz atraviesa el borde fino
+    const k = lit * ao, tone = 0.5 + 0.5 * Math.min(1, diff * 1.2);
+    let rC = (150 + 95 * tone) * k + 255 * (spec + fres * 0.35), gC = (6 + 22 * tone * tone) * k + 255 * (spec * 0.95 + fres * 0.2), bC = (14 + 20 * tone) * k + 255 * (spec * 0.95 + fres * 0.28);
+    rC = Math.min(255, rC); gC = Math.min(255, gC); bC = Math.min(255, bC);
+    d[o] = rC; d[o + 1] = gC; d[o + 2] = bC; d[o + 3] = 255 * sm(-1, 0.6, dist);
+  }
+  g.putImageData(img, 0, 0);
+  return (sealImg = c);
+}
+/** Lacre completo centrado en (m, cy); el lienzo es 256×256 de «unidades» (el canvas puede escalarse). */
+function drawSeal(g: CanvasRenderingContext2D, m: number, cy: number): void {
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(renderSeal(), m - 128, cy - 128, 256, 256);
 }
 function face(): { c: HTMLCanvasElement; pw: number; ph: number } {
-  const [c, g] = cv2(128, 256); drawSeal(g, 128, 128);
+  const [c, g] = cv2(256, 512); g.scale(2, 2); drawSeal(g, 128, 128);
   return { c, pw: 0.23, ph: 0.46 };
 }
-/** Lacre completo (disco) para usarlo fuera del 3D, p. ej. en el sobre de la versión scroll. */
+/** Lacre completo (disco) para usarlo fuera del 3D. */
 export function sealCanvas(px = 256): HTMLCanvasElement {
   const [c, g] = cv2(px, px), k = px / 256;
   g.scale(k, k); drawSeal(g, 128, 128);
