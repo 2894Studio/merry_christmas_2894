@@ -71,10 +71,8 @@ async function boot(): Promise<void> {
   const note = new LeftNote(TW / 2, wish.textBottom + 40);
   const deco = new HangingDecor();
   deco.limit(Math.max(190, Math.min(262, wish.textTop - 60)), 262);
-  const letterCv = document.createElement('canvas'); letterCv.width = TW; letterCv.height = TH;
+  const letterCv = $<HTMLCanvasElement>('#letterCv');
   const lg = ctx2d(letterCv);
-  const panels = Array.from(document.querySelectorAll<HTMLCanvasElement>('.letter .fr canvas')).map((c) => ctx2d(c));
-  const P3 = TH / 3;
   const WISH_DX = TW / 2 - wish.centerX;
   const composeLetter = (): void => {
     lg.fillStyle = COLORS.cloud; lg.fillRect(0, 0, TW, TH);
@@ -82,13 +80,10 @@ async function boot(): Promise<void> {
     lg.fillStyle = COLORS.cloud; lg.fillRect(TW - 110 + WISH_DX + 4, 0, 110, TH); // quita el sombreado del lomo de la página original
     lg.drawImage(note.canvas, 0, 0);
     lg.drawImage(deco.canvas, 0, 0, TW, DH, 0, 0, TW, DH);
-    panels.forEach((pg, i) => { pg.clearRect(0, 0, TW, P3); pg.drawImage(letterCv, 0, i * P3, TW, P3, 0, 0, TW, P3); });
   };
   composeLetter();
 
   const env = $('#env'), fw = $('#fw'), letter = $('#letter'), hit = $('#letterHit');
-  const sh2 = document.querySelectorAll<HTMLElement>('.letter .sh');
-  const p3fr = document.querySelector<HTMLElement>('.letter .n3 .fr');
   const geo = { vw: 0, vh: 0, ew: 0, eh: 0, lw: 0, lh: 0, s0: 1 };
   let lastP = -1;
   const resize = (): void => {
@@ -106,33 +101,32 @@ async function boot(): Promise<void> {
   };
 
   const stage = $('#stage');
-  let progress = 0, opened = false;
+  let progress = 0, arrived = false;
   const applyP = (p: number): void => {
     const { eh, lh, s0, vh } = geo;
     const st = env.style, set = (k: string, v: string): void => st.setProperty(k, v);
-    // el sobre entra y, al final, se retira
-    const a = smooth(seg(p, 0, 0.12)), g = smooth(seg(p, 0.54, 0.74));
-    set('--ey', lerp(vh * 0.85, 0, a) + lerp(0, vh * 0.32, g) + 'px'); set('--es', String(lerp(0.9, 1, a))); set('--eo', String(a * (1 - g)));
+    // tramos solapados: no hay pasos sueltos, cada movimiento arranca mientras acaba el anterior
+    const a = smooth(seg(p, 0, 0.12));                                   // el sobre entra
+    const gx = smooth(seg(p, 0.46, 0.82));                                // el sobre baja entero hasta salir de pantalla (sin transparencias)
+    const enter = lerp(vh * 0.85, 0, a), exit = lerp(0, vh * 1.2, gx);
+    set('--ey', enter + exit + 'px'); set('--es', String(lerp(0.9, 1, a))); set('--eo', String(a));
     // el lacre tiembla y se rompe
-    const sk = seg(p, 0.1, 0.14), b = smooth(seg(p, 0.14, 0.22));
+    const sk = seg(p, 0.1, 0.14), b = smooth(seg(p, 0.13, 0.22));
     set('--sx', Math.sin(p * 900) * 3 * sk * (1 - b) + 'px'); set('--sy', b * geo.ew * 0.16 + 'px'); set('--sr', b * 38 + 'deg'); set('--ss', String(1 + b * 0.18)); set('--so', String(1 - b));
     // la solapa se abre hacia arriba
-    const fa = 180 * smooth(seg(p, 0.2, 0.36));
+    const fa = 180 * smooth(seg(p, 0.17, 0.36));
     set('--fa', fa + 'deg'); fw.style.zIndex = fa > 90 ? '2' : '5';
-    // la carta plegada sale del sobre, se centra y se despliega
-    const d = smooth(seg(p, 0.34, 0.54)), f = smooth(seg(p, 0.54, 0.88));
-    const finalTop = eh / 2 - lh / 2;
-    const ly = lerp(lerp(0.3 * eh, -0.78 * eh, d), finalTop, f), sc = lerp(s0, 1, f);
-    letter.style.transform = `translateY(${ly + lerp(vh * 0.85, 0, a)}px) scale(${sc})`; letter.style.opacity = a > 0.995 ? '1' : '0';
-    letter.style.zIndex = p > 0.5 ? '6' : '3';
-    const a2 = 180 * (1 - smooth(seg(p, 0.58, 0.72))), a3 = 180 * (1 - smooth(seg(p, 0.7, 0.84)));
-    set('--a2', a2 + 'deg'); set('--a3', a3 + 'deg');
-    sh2[0]?.style.setProperty('--sh', String(Math.sin((a2 * Math.PI) / 180) * 0.9)); sh2[1]?.style.setProperty('--sh', String(Math.sin((a3 * Math.PI) / 180) * 0.9));
-    if (p3fr) p3fr.parentElement?.style.setProperty('visibility', a3 > 178 ? 'hidden' : 'visible');
-    hit.classList.toggle('on', p >= 0.9);
-    // adornos y mensaje arrancan cuando la carta ya está abierta
-    if (!opened && p > 0.86) { opened = true; deco.show(RM); if (RM) note.finish(); else note.play(performance.now()); }
-    else if (opened && p < 0.78) { opened = false; deco.hide(); if (!RM) note.arm(); }
+    // la hoja sube del sobre y crece hasta su tamaño final, en un solo movimiento
+    const t = smooth(seg(p, 0.26, 0.86));
+    const ly = lerp(0.3 * eh, eh / 2 - lh / 2, t), sc = lerp(s0, 1, t);
+    letter.style.transform = `translateY(${ly + enter}px) scale(${sc})`;
+    letter.style.opacity = a > 0.995 ? '1' : '0';
+    // mientras sigue dentro del sobre, lo que cae por debajo del borde inferior no se ve
+    const clip = Math.max(0, (ly + enter + lh * sc - (eh + enter + exit)) / sc);
+    letter.style.clipPath = clip > 0.5 ? `inset(0 0 ${clip}px 0)` : 'none';
+    hit.classList.toggle('on', p >= 0.92);
+    // al llegar a su sitio los adornos se mecen un poco
+    if (!arrived && p > 0.9) { arrived = true; if (!RM) deco.kick(); } else if (arrived && p < 0.8) arrived = false;
   };
 
   /* ---------------- interacción sobre la carta ---------------- */
@@ -172,10 +166,11 @@ async function boot(): Promise<void> {
       const r = stage.getBoundingClientRect(), range = Math.max(1, r.height - innerHeight);
       progress = RM ? 1 : clamp((-r.top / range) / 0.9, 0, 1);
       if (progress !== lastP) { applyP(progress); lastP = progress; }
-      if (progress > 0.3) {
-        deco.update(dt); wish.update(dt); note.update(now);
-        if (wish.dirty || note.dirty || deco.dirtyL) { wish.dirty = note.dirty = deco.dirtyL = false; deco.dirtyR = false; composeLetter(); }
-      }
+    }
+    // la hoja sale ya escrita: los adornos cuelgan y se asientan desde el principio
+    if (vis(stage, innerHeight * 3)) {
+      deco.update(dt); wish.update(dt); note.update(now);
+      if (wish.dirty || note.dirty || deco.dirtyL) { wish.dirty = note.dirty = deco.dirtyL = false; deco.dirtyR = false; composeLetter(); }
     }
 
     if (vis(ground, 120)) {
@@ -191,7 +186,7 @@ async function boot(): Promise<void> {
   addEventListener('resize', resize);
   resize();
   applyP(RM ? 1 : 0); lastP = RM ? 1 : 0;
-  if (RM) { deco.show(true); }
+  deco.show(RM); note.finish(); composeLetter();
   requestAnimationFrame(frame);
 
   if (location.hash === '#debug') (window as unknown as Record<string, unknown>)['__scroll'] = { tree, wish, note, deco, scn, bust, progress: () => progress, geo };
