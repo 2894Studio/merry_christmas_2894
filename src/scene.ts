@@ -7,7 +7,7 @@ const { texH: TH, texW: TW } = PAGE;
 export const SH = 430;
 const OY = TH - SH;                       // la franja cubre y ∈ [OY, TH] de la página
 const DIG = Array.from(CONFIG.digits);
-const S = 0.82;                           // escala del convoy
+const S = 1.65;                           // escala del convoy
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
 const clamp = (x: number, a: number, b: number): number => Math.min(b, Math.max(a, x));
 
@@ -147,7 +147,7 @@ const LEGS: Leg[] = [
   { off: 0.1, front: true, far: true }, { off: 0.6, front: false, far: true },
   { off: 0, front: true, far: false }, { off: 0.5, front: false, far: false }
 ];
-const STRIDE = 168;                // px recorridos por ciclo de zancada
+const STRIDE = 338;                // px recorridos por ciclo de zancada
 const A_HIP = 0.46, K_FLEX = 1.0;
 
 /**
@@ -211,7 +211,7 @@ export class Scene {
   /** Pulsación: si cae sobre el trineo suelta un regalo y devuelve true. */
   tap(x: number, y: number): boolean {
     if (!this.over(x, y)) return false;
-    const sp = this.mode === 'run' ? 200 * this.dir : 0;
+    const sp = this.mode === 'run' ? 350 * this.dir : 0;
     const gx = this.box.x0 + (this.box.x1 - this.box.x0) * (this.dir > 0 ? 0.36 : 0.64), gy = this.box.y0 + 30;
     const g: Gift = { x: gx, y: gy, vx: sp * 0.85 + rand(-45, 45), vy: this.reduced ? 0 : -430, rot: rand(-0.4, 0.4), vr: rand(-4, 4), design: Math.floor(Math.random() * 3), age: 0, bounces: 0, rest: false };
     if (this.reduced) { g.y = groundY(g.x) - 16; g.rest = true; g.vx = 0; g.vr = 0; }
@@ -231,9 +231,9 @@ export class Scene {
     if (!this.reduced) {
       if (this.mode === 'wait') { this.wait -= dt; if (this.wait <= 0) { this.mode = 'run'; this.dir = 1; this.lead = -60; } }
       else if (this.mode === 'run') {
-        const v = 200 * (0.35 + 0.65 * Math.min(1, this.runT() / 1.2));
+        const v = 350 * (0.35 + 0.65 * Math.min(1, this.runT() / 1.2));
         this.lead += this.dir * v * dt; this.dist += v * dt; this.mt += dt;
-        if ((this.dir > 0 && this.lead > DW + 470) || (this.dir < 0 && this.lead < -470)) { this.mode = 'pause'; this.wait = 1.3; }
+        if ((this.dir > 0 && this.lead > DW + 1000) || (this.dir < 0 && this.lead < -1000)) { this.mode = 'pause'; this.wait = 1.3; }
       } else {
         this.wait -= dt;
         if (this.wait <= 0) { this.dir = -this.dir; this.lead = this.dir > 0 ? -60 : DW + 60; this.mode = 'run'; this.mt = 0; }
@@ -293,7 +293,7 @@ export class Scene {
   private drawConvoy(g: CanvasRenderingContext2D): void {
     const d = this.dir;
     const phi = (this.dist / STRIDE) * Math.PI * 2;
-    const offs = [0, -155, -372];
+    const offs = [0, -310, -750];
     const xs = offs.map((o) => this.lead + d * o);
     if (this.reduced) { this.box.on = false; }
     // arneses (bajo los renos)
@@ -323,7 +323,7 @@ export class Scene {
     // cajón de pulsación (doble página)
     const hw = 100 * SS;
     this.box = { x0: sx - hw, x1: sx + hw, y0: sy - 125 * SS, y1: sy + 10, on: true };
-    this.note(sx - 130, sx + 130);
+    this.note(sx - 260, sx + 260);
     // hilos del arnés
     const h1 = { x: (xs[0] as number) - d * 54 * S, y: gy(xs[0] as number) - 78 * S };
     const h2a = { x: (xs[1] as number) + d * 46 * S, y: gy(xs[1] as number) - 80 * S };
@@ -385,7 +385,7 @@ export class Scene {
     this.img(g, P.head, HEAD_PIV.x, HEAD_PIV.y); g.restore();
     for (const l of legs) if (!l.L.far) leg(l);
     g.restore();
-    this.note(x - 120, x + 120);
+    this.note(x - 240, x + 240);
   }
 
   private drawGifts(g: CanvasRenderingContext2D): void {

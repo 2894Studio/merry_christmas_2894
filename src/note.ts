@@ -1,4 +1,4 @@
-import { CONFIG, COLORS, FONT_FAMILY, PAGE } from './config';
+import { CONFIG, COLORS, MSG_FONT, PAGE } from './config';
 import { DecodeText, DEC } from './decodeText';
 
 const { texW: TW, texH: TH } = PAGE;
@@ -25,12 +25,12 @@ export class LeftNote {
   }
 
   private build(cx: number, top: number): void {
-    const f = `300 33px ${FONT_FAMILY}`, LH = 46, maxW = 660;
-    const lines = this.dt.wrap(this.g, CONFIG.message, f, '0', maxW);
+    const f = `700 34px ${MSG_FONT}`, LH = 54, maxW = 640;
+    const lines = this.dt.wrap(this.g, CONFIG.message.toUpperCase(), f, '0', maxW);
     let y = top + 40, t = 0.25;
-    for (const ln of lines) { t = this.dt.line(this.g, ln, cx, y, f, '0', COLORS.ink, 0.9, t, 0.0065, true); y += LH; }
-    y += 18;
-    this.dt.line(this.g, CONFIG.signature, cx, y, `700 29px ${FONT_FAMILY}`, '-0.01em', COLORS.cobalt, 1, t + 0.1, 0.03, true);
+    for (const ln of lines) { t = this.dt.line(this.g, ln, cx, y, f, '0.01em', COLORS.ink, 0.92, t, 0.0065, true); y += LH; }
+    y += 26;
+    this.dt.line(this.g, CONFIG.signature.toUpperCase(), cx, y, `700 32px ${MSG_FONT}`, '0.02em', COLORS.cobalt, 1, t + 0.1, 0.03, true);
     this.bottom = y + 10;
   }
 

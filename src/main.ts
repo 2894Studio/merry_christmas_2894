@@ -48,7 +48,7 @@ async function boot(): Promise<void> {
 
   try {
     await Promise.race([
-      Promise.all(['400 40px "DM Sans"', '700 40px "DM Sans"', '400 40px "Parisienne"', '300 40px "DM Sans"'].map((f) => document.fonts.load(f))),
+      Promise.all(['400 40px "DM Sans"', '700 40px "DM Sans"', '400 40px "Parisienne"', '700 40px "Fuzzy Bubbles"', '300 40px "DM Sans"'].map((f) => document.fonts.load(f))),
       new Promise((r) => setTimeout(r, 2500))
     ]);
   } catch { /* se usa la fuente de reserva */ }
@@ -105,7 +105,10 @@ async function boot(): Promise<void> {
 
   /* --- interior: página izquierda (deseo + mensaje), página derecha (mensaje enmarcado) y, sobre ambas, adornos, suelo y trineo --- */
   const wish = new WishField();
-  const note = new LeftNote(wish.centerX, wish.textBottom + 40);
+  /* el mensaje va en la página derecha, centrado en vertical con "Feliz Navidad" de la izquierda */
+  const NOTE_CX = TW / 2 + 24;
+  const noteTop = (wish.textTop + wish.textBottom) / 2 - (24 + new LeftNote(NOTE_CX, 0).bottom) / 2 + 36;
+  const note = new LeftNote(NOTE_CX, noteTop);
   const rightPage = new RightPage();
   const deco = new HangingDecor();
   deco.limit(Math.max(190, wish.textTop - 14), 312);
@@ -113,12 +116,12 @@ async function boot(): Promise<void> {
   const [leftComp, lg] = pageCanvas();
   const [rightComp, rg] = pageCanvas();
   const composeLeft = (): void => {
-    lg.drawImage(wish.canvas, 0, 0); lg.drawImage(note.canvas, 0, 0);
+    lg.drawImage(wish.canvas, 0, 0);
     lg.drawImage(scn.canvas, 0, 0, TW, SH, 0, TH - SH, TW, SH);
     lg.drawImage(deco.canvas, 0, 0, TW, DH, 0, 0, TW, DH);
   };
   const composeRight = (): void => {
-    rg.drawImage(rightPage.canvas, 0, 0);
+    rg.drawImage(rightPage.canvas, 0, 0); rg.drawImage(note.canvas, 0, 0);
     rg.drawImage(scn.canvas, TW, 0, TW, SH, 0, TH - SH, TW, SH);
     rg.drawImage(deco.canvas, TW, 0, TW, DH, 0, 0, TW, DH);
   };
@@ -489,8 +492,8 @@ async function boot(): Promise<void> {
     if (openT <= 0.5 && decoOn) decoOn = false;
     if (openT > 0.5) {
       deco.update(dt); scn.update(dt); wish.update(dt); note.update(now);
-      if (wish.dirty || note.dirty || deco.dirtyL || scn.dirtyL) { wish.dirty = note.dirty = deco.dirtyL = scn.dirtyL = false; composeLeft(); wishTex.needsUpdate = true; }
-      if (deco.dirtyR || scn.dirtyR) { deco.dirtyR = scn.dirtyR = false; composeRight(); rightTex.needsUpdate = true; }
+      if (wish.dirty || deco.dirtyL || scn.dirtyL) { wish.dirty = deco.dirtyL = scn.dirtyL = false; composeLeft(); wishTex.needsUpdate = true; }
+      if (note.dirty || deco.dirtyR || scn.dirtyR) { note.dirty = deco.dirtyR = scn.dirtyR = false; composeRight(); rightTex.needsUpdate = true; }
     }
 
     /* sello y estrella: llamada a la acción de la primera apertura */

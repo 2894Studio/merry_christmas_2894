@@ -25,6 +25,8 @@ export const COLORS = {
   white: '#FFFFFF'
 } as const;
 
+/** Tipografía manuscrita del mensaje de la página derecha (incrustada, bold). */
+export const MSG_FONT = '"Fuzzy Bubbles", "Comic Sans MS", cursive';
 export const FONT_FAMILY = '"DM Sans", system-ui, sans-serif';
 /** Script usado sólo como molde de las letras del deseo (incrustada en la página). */
 export const HAND_FONT = '"Parisienne", "Snell Roundhand", "Brush Script MT", cursive';
