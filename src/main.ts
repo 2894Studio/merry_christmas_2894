@@ -25,6 +25,8 @@ const { w: W, h: H, texW: TW, texH: TH } = PAGE;
 const TB = 0.013, TC = 0.009;
 const ANG_OPEN = (150 * Math.PI) / 180;   // reposo semiabierta: pliegue en V suave
 const EDGE = new THREE.Color(0xdfe7f8);
+const REST_Y = -0.24, REST_X = -0.09;      // pose de reposo de la tarjeta cerrada (3/4)
+const GAP = 0.2;                          // el árbol flota a esta distancia por delante de la portada
 const WS = 24;                            // segmentos en ancho para curvar las páginas
 
 type State = 'closed' | 'opening' | 'open' | 'folding' | 'closing';
@@ -67,7 +69,6 @@ async function boot(): Promise<void> {
 
   /* --- portada: fondo cobalt + árbol de dígitos --- */
   const COVER_S = 1.25; // la portada tiene más resolución: los dígitos son pequeños
-  const [coverCanvas, cg] = pageCanvas(COVER_S);
   const [coverBg, bgG] = pageCanvas(COVER_S);
   const drawCoverBg = (): void => {
     bgG.setTransform(COVER_S, 0, 0, COVER_S, 0, 0);
@@ -80,17 +81,23 @@ async function boot(): Promise<void> {
   drawCoverBg();
   const tree = new DigitTree({ digits: CONFIG.digits, width: TW, height: TH, fontFamily: FONT_FAMILY, reduced: RM });
   tree.build();
-  const coverTex = tex(coverCanvas);
+  const coverTex = tex(coverBg);                                   // portada: fondo y textos (estático)
+  const [treeCanvas, tg] = pageCanvas(COVER_S);                    // capa del árbol: transparente, flota sobre la portada
+  const treeTex = tex(treeCanvas);
+  const SHW = 160, SHH = 213;                                      // sombra del árbol: versión reducida (el escalado la desenfoca)
+  const shCanvas = document.createElement('canvas'); shCanvas.width = SHW; shCanvas.height = SHH;
+  const shg = shCanvas.getContext('2d');
+  const shTex = tex(shCanvas);
   let lastCoverDraw = 0;
   const paintCover = (nowMs: number, force = false): void => {
     const gap = tree.active ? 0 : 33;
     if (!force && nowMs - lastCoverDraw < gap) return;
     lastCoverDraw = nowMs;
-    cg.setTransform(1, 0, 0, 1, 0, 0);
-    cg.globalAlpha = 1; cg.globalCompositeOperation = 'source-over';
-    cg.drawImage(coverBg, 0, 0);
-    tree.draw(cg, nowMs / 1000, COVER_S);
-    coverTex.needsUpdate = true;
+    tg.setTransform(1, 0, 0, 1, 0, 0); tg.globalAlpha = 1; tg.globalCompositeOperation = 'source-over';
+    tg.clearRect(0, 0, treeCanvas.width, treeCanvas.height);
+    tree.draw(tg, nowMs / 1000, COVER_S);
+    treeTex.needsUpdate = true;
+    if (shg) { shg.clearRect(0, 0, SHW, SHH); shg.drawImage(treeCanvas, 0, 0, SHW, SHH); shTex.needsUpdate = true; }
   };
   paintCover(0, true);
 
@@ -155,15 +162,15 @@ async function boot(): Promise<void> {
   /** sheen: 0 = sin brillo · ±1 = satinado (el signo ajusta el sentido al verla desde delante / desde atrás). */
   const sheenU = { front: new THREE.Vector2(0.3, 0.72), back: new THREE.Vector2(0.3, 0.72) };
   const gut = { value: 0 };                                       // 0 cerrada · 1 abierta: intensidad del valle del lomo
-  const finish = (map: THREE.Texture, sheen: 0 | 1 | -1, spineU = -1, pageLight = 0): THREE.MeshBasicMaterial => {
+  const finish = (map: THREE.Texture, sheen: 0 | 1 | -1, spineU = -1, pageLight = 0, crease = false): THREE.MeshBasicMaterial => {
     const mat = new THREE.MeshBasicMaterial({ map });
     mat.onBeforeCompile = (sh) => {
       sh.uniforms['paperTex'] = { value: paperTex };
       sh.uniforms['sheenPos'] = { value: sheen === -1 ? sheenU.back : sheenU.front };
       sh.uniforms['sheenAmt'] = { value: sheen === 0 ? 0 : 0.072 };
-      sh.uniforms['spineU'] = { value: spineU }; sh.uniforms['pageLight'] = { value: pageLight }; sh.uniforms['gutAmt'] = gut;
+      sh.uniforms['spineU'] = { value: spineU }; sh.uniforms['pageLight'] = { value: pageLight }; sh.uniforms['gutAmt'] = gut; sh.uniforms['uCrease'] = { value: crease ? 1 : 0 };
       sh.fragmentShader = sh.fragmentShader
-        .replace('void main() {', 'uniform sampler2D paperTex; uniform vec2 sheenPos; uniform float sheenAmt; uniform float spineU; uniform float pageLight; uniform float gutAmt;\nvoid main() {')
+        .replace('void main() {', 'uniform sampler2D paperTex; uniform vec2 sheenPos; uniform float sheenAmt; uniform float spineU; uniform float pageLight; uniform float gutAmt; uniform float uCrease;\nvoid main() {')
         .replace('#include <map_fragment>', `#include <map_fragment>
           float pp = texture2D(paperTex, vMapUv * vec2(4.0, 5.333)).r;
           float pf = texture2D(paperTex, vMapUv * vec2(1.7, 2.27) + 0.37).r;
@@ -174,6 +181,11 @@ async function boot(): Promise<void> {
           float bnd = exp(-pow(((vMapUv.x - sheenPos.x) * 0.8 + (vMapUv.y - sheenPos.y) * 0.6) / 0.26, 2.0));
           float shn = (0.62 * rad + 0.38 * bnd) * (0.55 + 0.9 * pp);
           diffuseColor.rgb += sheenAmt * shn;
+          if (uCrease > 0.5) {
+            float cr = exp(-pow(vMapUv.x / 0.010, 2.0));
+            float hl = exp(-pow((vMapUv.x - 0.020) / 0.007, 2.0));
+            diffuseColor.rgb *= 1.0 - 0.22 * cr + 0.07 * hl + 0.10 * (0.5 - vMapUv.x * 0.6 - (1.0 - vMapUv.y) * 0.4);
+          }
           if (spineU >= 0.0) {
             float dg = abs(vMapUv.x - spineU);
             float valley = exp(-pow(dg / 0.20, 1.6));
@@ -197,12 +209,18 @@ async function boot(): Promise<void> {
   };
   const base = new THREE.Mesh(baseGeo, [sideMat, sideMat, sideMat, sideMat, finish(rightTex, 0, 0, 0.03), finish(backTex, -1)]);
   base.position.set(W / 2, 0, 0); cardG.add(base);
-  const coverOuter = finish(coverTex, 1);
+  const coverOuter = finish(coverTex, 1, -1, 0, true);
   const coverInner = finish(wishTex, 0, 1, -0.045);
   const coverSide = new THREE.MeshBasicMaterial({ color: COLORS.cobalt });
   const cover = new THREE.Mesh(coverGeo, [coverSide, coverSide, coverSide, coverSide, coverOuter, coverInner]);
   cover.position.x = W / 2;
   const pivot = new THREE.Group(); pivot.position.set(0, 0, TB / 2 + TC / 2 + 0.004); pivot.add(cover); cardG.add(pivot);
+  /* capa del árbol flotando sobre la portada, con su sombra sobre el papel */
+  const treePlane = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: treeTex, transparent: true, depthWrite: false }));
+  treePlane.position.set(0, 0, TC / 2 + GAP); cover.add(treePlane);
+  const treeShadow = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: shTex, color: 0x03104a, transparent: true, opacity: 0.42, depthWrite: false }));
+  treeShadow.position.set(0.1, -0.15, TC / 2 + 0.012); cover.add(treeShadow);
+  const floatLayers = (v: boolean): void => { treePlane.visible = v; treeShadow.visible = v; };
 
   /* halo suave tras la tarjeta */
   const shadowTex = (() => {
@@ -284,8 +302,9 @@ async function boot(): Promise<void> {
   /** Punto de la portada bajo el puntero, en px de textura (o null). */
   const coverPoint = (): { x: number; y: number } | null => {
     ray.setFromCamera(ptr, camera);
-    const hit = ray.intersectObject(cover, false)[0];
-    if (!hit || !hit.uv || hit.face?.materialIndex !== 4) return null;
+    const hit = ray.intersectObjects([treePlane, cover], false)[0];
+    if (!hit || !hit.uv) return null;
+    if (hit.object === cover && hit.face?.materialIndex !== 4) return null;
     return { x: hit.uv.x * TW, y: (1 - hit.uv.y) * TH };
   };
   /** Punto de la contraportada bajo el puntero, en px de textura (o null). */
@@ -412,8 +431,9 @@ async function boot(): Promise<void> {
     const s = smooth(openT);
     gut.value = s;
     sideMat.color.set(COLORS.cobalt).lerp(EDGE, smooth(Math.min(1, openT * 1.6))); coverSide.color.copy(sideMat.color);   // al abrir, el canto se ve como papel
-    const curl = 0.11 * s;
-    if (Math.abs(curl - lastCurl) > 0.0008) { lastCurl = curl; bend(baseGeo, baseO, 1, curl); bend(coverGeo, coverO, -1, curl); }
+    const curl = 0.05 * (1 - s) + 0.11 * s;                         // cerrada: las dos hojas se curvan juntas hacia quien mira
+    if (Math.abs(curl - lastCurl) > 0.0008) { lastCurl = curl; bend(baseGeo, baseO, 1, curl); bend(coverGeo, coverO, 1, 0.05 * (1 - s) - 0.11 * s); }
+    floatLayers(openT < 0.55);
 
     /* interior: mensajes (descifrado numérico), adornos que caen, suelo y trineo */
     if (openT > 0.5 && !noteOn && state !== 'folding' && state !== 'closing') { noteOn = true; if (!RM) note.play(now); }
@@ -433,18 +453,19 @@ async function boot(): Promise<void> {
     if (now > holdBack && now - lastDrag > 2200) yawT *= Math.pow(0.965, k);
     if (Math.abs(yawT) < 0.002) yawT = 0;
     yaw += (yawT - yaw) * Math.min(1, dt * 9);
-    rig.rotation.y = yaw + px * (0.09 * (1 - s) + 0.16 * s) + (RM ? 0 : Math.sin(now / 2600) * 0.014 * s);
+    const idle = RM ? 0 : Math.sin(now / 2400);
+    rig.rotation.y = yaw + REST_Y * (1 - s) + px * (0.16 - 0.04 * (1 - s)) + idle * (0.04 * (1 - s) + 0.014 * s);
     if (Math.abs(yaw) > 1.2 && state === 'closed') { bust.setTilt(ptr.x, -ptr.y * 0.6); if (bust.update()) paintBack(); }
     const ry = Math.sin(rig.rotation.y);                          // el brillo satinado se desliza al girar la tarjeta
     sheenU.front.set(0.3 + ry * 0.75 - px * 0.05, 0.72 - rig.rotation.x * 0.5);
     sheenU.back.set(0.3 - ry * 0.75 + px * 0.05, 0.72);
-    rig.rotation.x = -ptr.y * 0.07 * s;
+    rig.rotation.x = REST_X * (1 - s) - ptr.y * 0.07 + (RM ? 0 : Math.cos(now / 3100) * 0.015 * (1 - s));
     cardG.rotation.y = -((Math.PI - ANG_OPEN) / 2) * s;           // la V queda simétrica: el lomo es el vértice
     cardG.position.x = lerp(-W / 2, 0, s);
     cardG.position.y = lerp(0, 0.16, s);
     shadow.scale.set(lerp(W * 1.55, W * 2.7, s), lerp(H * 1.2, H * 1.3, s), 1);
     shadow.position.y = lerp(-0.08, 0.0, s);
-    drop.material.opacity = s; drop.scale.set(W * 2.81, H * 1.6, 1); drop.position.set(0.12 * s, -0.22 * s - ry * 0.05, -0.07);
+    drop.material.opacity = Math.max(s, 0.85 * (1 - s)); drop.scale.set(lerp(W * 1.46, W * 2.81, s), H * 1.6, 1); drop.position.set(lerp(0.1, 0.12, s) - ry * 0.06 * (1 - s), -0.2 - ry * 0.05 * s, -0.07);
 
     /* cámara siempre de frente */
     const aspect = camera.aspect;
