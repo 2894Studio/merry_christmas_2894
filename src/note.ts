@@ -29,9 +29,7 @@ export class LeftNote {
     const lines = this.dt.wrap(this.g, CONFIG.message.toUpperCase(), f, '0', maxW);
     let y = top + 40, t = 0.25;
     for (const ln of lines) { t = this.dt.line(this.g, ln, cx, y, f, '0.01em', COLORS.ink, 0.95, t, 0.0065, true, hand); y += LH; }
-    y += 26;
-    this.dt.line(this.g, CONFIG.signature.toUpperCase(), cx, y, `700 32px ${MSG_FONT}`, '0.02em', COLORS.cobalt, 1, t + 0.1, 0.03, true, { jit: 4.5, stroke: 1.6 });
-    this.bottom = y + 10;
+    this.bottom = y - LH + 14;
   }
 
   arm(): void { this.state = 'idle'; this.paint(-1); }

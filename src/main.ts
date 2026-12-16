@@ -111,7 +111,7 @@ async function boot(): Promise<void> {
   const note = new LeftNote(NOTE_CX, noteTop);
   const rightPage = new RightPage();
   const deco = new HangingDecor();
-  deco.limit(Math.max(190, wish.textTop - 14), 312);
+  deco.limit(Math.max(190, Math.min(262, wish.textTop - 60)), 262);
   const scn = new Scene();
   const [leftComp, lg] = pageCanvas();
   const [rightComp, rg] = pageCanvas();
@@ -460,7 +460,7 @@ async function boot(): Promise<void> {
       openT = lerp(tween.from, tween.to, easeIO(u));
       if (state === 'opening' && openT > 0.86 && !popOn) {
         popOn = true;
-        live.textContent = `${CONFIG.wishText}. ${CONFIG.message} ${CONFIG.signature}`;
+        live.textContent = `${CONFIG.wishText}. ${CONFIG.message}`;
         hint.textContent = innerHeight > innerWidth * 1.1 ? 'Gira el móvil para ver la tarjeta más grande · toca fuera para cerrarla' : 'Toca el trineo para soltar un regalo · toca fuera para cerrar la tarjeta';
         hint.classList.remove('off'); setTimeout(() => hint.classList.add('off'), 6000);
       }

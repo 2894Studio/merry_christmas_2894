@@ -12,8 +12,7 @@ export const CONFIG = {
   ],
   wishText: 'Feliz Navidad',
   /** Mensaje pequeño bajo el deseo (página izquierda). */
-  message: 'Te deseamos un año nuevo lleno de nuevos descubrimientos tecnológicos, mejoras en tus procesos de trabajo y muchos nuevos proyectos que te permitan crecer a ti y a tu empresa.',
-  signature: 'Equipo de 2894_'
+  message: 'Te deseamos un año nuevo lleno de nuevos descubrimientos tecnológicos, mejoras en tus procesos de trabajo y muchos nuevos proyectos que te permitan crecer a ti y a tu empresa.'
 } as const;
 
 export const COLORS = {
