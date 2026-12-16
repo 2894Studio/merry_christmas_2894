@@ -17,6 +17,7 @@ export class BackBust {
   private ptr: { x: number; y: number } | null = null;
   private tx = 0; private ty = 0; private cx = 0; private cy = 0;
   ready = false;
+  private mode: 'idle' | 'burst' | 'reform' = 'idle'; private t0 = 0; private fade = 1;
 
   constructor(private mx: number, private my: number, private width: number, private alpha = 0.8) {}
 
@@ -48,9 +49,39 @@ export class BackBust {
   /** Dirección del giro (-1…1) según la posición del puntero respecto al centro de la pantalla. */
   setTilt(x: number, y: number): void { this.tx = x; this.ty = y; }
 
+  /** ¿Está el punto (px de textura) sobre el busto? (elipse que envuelve la silueta) */
+  contains(x: number, y: number): boolean {
+    const h = (this.width / COLS) * this.rows, a = (x - this.mx) / (this.width * 0.5), b = (y - this.my) / (h * 0.5);
+    return a * a + b * b <= 1;
+  }
+
+  /** Los puntos salen despedidos desde el centro y se desvanecen; después el busto se recompone. */
+  burst(now: number): void {
+    if (!this.ready || this.mode !== 'idle') return;
+    this.mode = 'burst'; this.t0 = now;
+    const cell = this.width / COLS, x0 = this.mx - this.width / 2, y0 = this.my - (cell * this.rows) / 2;
+    for (let k = 0; k < this.dots.length; k++) {
+      const p = this.dots[k]; if (!p) continue;
+      const dx = x0 + (p.x + 0.5) * cell - this.mx, dy = y0 + (p.y + 0.5) * cell - this.my, d = Math.hypot(dx, dy) || 1, v = (0.012 + Math.random() * 0.02) * this.width;
+      this.vx[k] = (dx / d) * v; this.vy[k] = (dy / d) * v;
+    }
+  }
+
   /** Avanza la física; devuelve true mientras algo se mueve (hay que repintar). */
-  update(): boolean {
+  update(now = performance.now()): boolean {
     if (!this.ready) return false;
+    if (this.mode === 'burst') {
+      const u = Math.min(1, (now - this.t0) / 900);
+      for (let k = 0; k < this.dots.length; k++) { this.vx[k] = (this.vx[k] ?? 0) * 0.97; this.vy[k] = (this.vy[k] ?? 0) * 0.97; this.ox[k] = (this.ox[k] ?? 0) + (this.vx[k] ?? 0); this.oy[k] = (this.oy[k] ?? 0) + (this.vy[k] ?? 0); }
+      this.fade = 1 - u;
+      if (u >= 1) { this.ox.fill(0); this.oy.fill(0); this.vx.fill(0); this.vy.fill(0); this.mode = 'reform'; this.t0 = now + 300; this.fade = 0; }
+      return true;
+    }
+    if (this.mode === 'reform') {
+      const u = Math.max(0, Math.min(1, (now - this.t0) / 700)); this.fade = u;
+      if (u >= 1) this.mode = 'idle';
+      return true;
+    }
     this.cx += (this.tx - this.cx) * SPRING; this.cy += (this.ty - this.cy) * SPRING;
     const cell = this.width / COLS, x0 = this.mx - this.width / 2, y0 = this.my - (cell * this.rows) / 2;
     const R = REPEL_R * this.width, R2 = R * R;
@@ -73,7 +104,7 @@ export class BackBust {
     if (!this.ready) return;
     const cell = this.width / COLS, x0 = this.mx - this.width / 2, y0 = this.my - (cell * this.rows) / 2;
     const sx = this.cx * SHIFT * this.width, sy = this.cy * SHIFT * this.width * 0.6;
-    g.save(); g.globalAlpha = this.alpha; g.fillStyle = '#fff'; g.beginPath();
+    g.save(); g.globalAlpha = this.alpha * this.fade; g.fillStyle = '#fff'; g.beginPath();
     for (let k = 0; k < this.dots.length; k++) {
       const p = this.dots[k]; if (!p) continue;
       const x = x0 + (p.x + 0.5) * cell + sx * p.d + (this.ox[k] ?? 0), y = y0 + (p.y + 0.5) * cell + sy * p.d + (this.oy[k] ?? 0), r = p.r * cell * 0.5;

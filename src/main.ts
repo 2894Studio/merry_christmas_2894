@@ -379,7 +379,8 @@ async function boot(): Promise<void> {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size === 2) { if (pinch0 > 0) setZoom(pinchZ * (pinchDist() / pinch0)); return; }
     }
-    if (coverInteractive() && Math.abs(yaw) > 1.5) { const b = backPoint(); bust.setPointer(b ? b.x : null, b ? b.y : null); if (b) holdBack = performance.now() + 2500; }
+    let overBust = false;
+    if (coverInteractive() && Math.abs(yaw) > 1.5) { const b = backPoint(); bust.setPointer(b ? b.x : null, b ? b.y : null); if (b) { holdBack = performance.now() + 2500; overBust = bust.contains(b.x, b.y); } }
     else bust.setPointer(null, null);
     if (coverInteractive()) {
       const p = coverPoint();
@@ -402,7 +403,7 @@ async function boot(): Promise<void> {
         if (coverInteractive()) { const lim = state === 'closed' ? Math.PI : 0.75; yawT = clamp(yawT + dx * 0.0065, -lim, lim); lastDrag = performance.now(); }
       }
     } else if (coverInteractive()) {
-      cv.classList.toggle('pointer', hoverTree || coverPoint() !== null);
+      cv.classList.toggle('pointer', Math.abs(yaw) > 1.5 ? overBust : (hoverTree || coverPoint() !== null));
     }
   });
   cv.addEventListener('pointerup', (e) => {
@@ -417,7 +418,11 @@ async function boot(): Promise<void> {
       if (p && scn.tap(p.x, p.y)) return;                                                    // trineo: cae un regalo
       if (!RM) deco.kick();                                                                  // el resto: se mecen los adornos
     } else if (coverInteractive()) {
-      if (Math.abs(yaw) > 1.5) return;
+      if (Math.abs(yaw) > 1.5) {                                                           // contraportada: el busto lleva a 2894.studio/busto
+        const b = backPoint();
+        if (b && bust.contains(b.x, b.y)) { bust.burst(performance.now()); (document.getElementById('bustLink') as HTMLAnchorElement | null)?.click(); }
+        return;
+      }
       const p = coverPoint();
       if (sealState === 'idle') { if (p) breakSeal(); return; }                              // primera apertura: cualquier clic rompe el sello y abre
       if (p) { if (tree.contains(p.x, p.y)) tree.shockwave(p.x, p.y); openCard(); }
@@ -520,7 +525,7 @@ async function boot(): Promise<void> {
     yaw += (yawT - yaw) * Math.min(1, dt * 9);
     const idle = RM ? 0 : Math.sin(now / 2400);
     rig.rotation.y = yaw + REST_Y * (1 - s) + px * (0.16 - 0.04 * (1 - s)) + idle * (0.12 * (1 - s) + 0.014 * s);
-    if (Math.abs(yaw) > 1.2 && state === 'closed') { bust.setTilt(ptr.x, -ptr.y * 0.6); if (bust.update()) paintBack(); }
+    if (Math.abs(yaw) > 1.2 && state === 'closed') { bust.setTilt(ptr.x, -ptr.y * 0.6); if (bust.update(now)) paintBack(); }
     const ry = Math.sin(rig.rotation.y);                          // el brillo satinado se desliza al girar la tarjeta
     sheenU.front.set(0.3 + ry * 0.75 - px * 0.05, 0.72 - rig.rotation.x * 0.5);
     sheenU.back.set(0.3 - ry * 0.75 + px * 0.05, 0.72);
