@@ -25,12 +25,12 @@ export class LeftNote {
   }
 
   private build(cx: number, top: number): void {
-    const f = `700 34px ${MSG_FONT}`, LH = 54, maxW = 640;
+    const f = `700 36px ${MSG_FONT}`, LH = 58, maxW = 640, hand = { jit: 5, stroke: 1.8 };
     const lines = this.dt.wrap(this.g, CONFIG.message.toUpperCase(), f, '0', maxW);
     let y = top + 40, t = 0.25;
-    for (const ln of lines) { t = this.dt.line(this.g, ln, cx, y, f, '0.01em', COLORS.ink, 0.92, t, 0.0065, true); y += LH; }
+    for (const ln of lines) { t = this.dt.line(this.g, ln, cx, y, f, '0.01em', COLORS.ink, 0.95, t, 0.0065, true, hand); y += LH; }
     y += 26;
-    this.dt.line(this.g, CONFIG.signature.toUpperCase(), cx, y, `700 32px ${MSG_FONT}`, '0.02em', COLORS.cobalt, 1, t + 0.1, 0.03, true);
+    this.dt.line(this.g, CONFIG.signature.toUpperCase(), cx, y, `700 32px ${MSG_FONT}`, '0.02em', COLORS.cobalt, 1, t + 0.1, 0.03, true, { jit: 4.5, stroke: 1.6 });
     this.bottom = y + 10;
   }
 
