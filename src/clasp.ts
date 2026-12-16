@@ -40,8 +40,7 @@ const tx = (c: HTMLCanvasElement, aniso: number, flip = false): THREE.CanvasText
   return t;
 };
 /** Medio disco de lacre rojo brillante: borde grueso, centro hundido y contorno irregular (el canto queda en el borde derecho del canvas). */
-function face(): { c: HTMLCanvasElement; pw: number; ph: number } {
-  const [c, g] = cv2(128, 256), m = 128, cy = 128;
+function drawSeal(g: CanvasRenderingContext2D, m: number, cy: number): void {
   const poly = (r0: number, wob: number): void => {
     const N = 15; g.beginPath();
     for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI * 2 + 0.2, r = r0 + wob * Math.sin(a * 3 + 1) + wob * 0.6 * Math.sin(a * 5 + 2); const x = m + Math.cos(a) * r, y = cy + Math.sin(a) * r; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
@@ -67,7 +66,16 @@ function face(): { c: HTMLCanvasElement; pw: number; ph: number } {
   g.fillStyle = 'rgba(255,255,255,.42)'; g.beginPath(); g.ellipse(m - 44, cy - 52, 16, 5, -0.7, 0, Math.PI * 2); g.fill();
   g.lineWidth = 1.2; g.strokeStyle = 'rgba(255,255,255,.35)';
   for (let i = 0; i < 7; i++) { const x = m - 52 + i * 5, y = cy - 28 + (i % 3) * 7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 9, y - 4); g.stroke(); }
+}
+function face(): { c: HTMLCanvasElement; pw: number; ph: number } {
+  const [c, g] = cv2(128, 256); drawSeal(g, 128, 128);
   return { c, pw: 0.23, ph: 0.46 };
+}
+/** Lacre completo (disco) para usarlo fuera del 3D, p. ej. en el sobre de la versión scroll. */
+export function sealCanvas(px = 256): HTMLCanvasElement {
+  const [c, g] = cv2(px, px), k = px / 256;
+  g.scale(k, k); drawSeal(g, 128, 128);
+  return c;
 }
 
 export function buildClasp(o: ClaspOpts): Clasp {

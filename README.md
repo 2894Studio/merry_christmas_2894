@@ -28,3 +28,11 @@ Añade `#debug` a la URL para exponer `window.__carta` (árbol, textos, decoraci
 ## Fuentes
 
 Parisienne va incrustada; DM Sans se carga desde Google Fonts.
+
+
+## Versiones (rama `exploraciones`)
+
+- `index.html` — tarjeta 3D (three.js). Fuente: `template.html` + `src/main.ts`.
+- `carta.html` — carta con scroll: el sobre se abre al bajar y la carta sale y se despliega; de pie de página, el trineo y el busto. Fuente: `template-carta.html` + `src/carta.ts`.
+- Ambas comparten los módulos (`digitTree`, `wish`, `note`, `decor`, `scene`, `bust`, `clasp`) y tienen una barra de pestañas para cambiar de versión.
+- `node build.mjs` genera las dos.
