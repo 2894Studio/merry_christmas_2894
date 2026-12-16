@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG, COLORS, FONT_FAMILY, PAGE } from './config';
+import { paintBust } from './bust';
 import { Snow } from './snow';
 import { DigitTree } from './digitTree';
 import { WishField } from './wish';
@@ -118,8 +119,9 @@ async function boot(): Promise<void> {
   const backTex = tex(backCanvas);
   bkg.fillStyle = COLORS.cobalt; bkg.fillRect(0, 0, TW, TH);
   bkg.fillStyle = '#fff'; bkg.textAlign = 'center'; bkg.textBaseline = 'middle';
-  bkg.font = `700 96px ${FONT_FAMILY}`; setLS(bkg, '-0.02em'); bkg.fillText('2894_', TW / 2, TH / 2);
+  bkg.font = `700 72px ${FONT_FAMILY}`; setLS(bkg, '-0.02em'); bkg.fillText('2894_', TW / 2, TH - 150);
   backTex.needsUpdate = true;
+  void paintBust(bkg, TW / 2, TH / 2 - 90, TW * 0.5, 0.8).then(() => { backTex.needsUpdate = true; }).catch(() => {});
 
   /* --- acabado: textura de papel en todas las caras + brillo satinado mate en portada y contraportada --- */
   const paperTex = (() => {

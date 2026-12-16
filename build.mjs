@@ -1,6 +1,6 @@
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
-const r = await build({ entryPoints: ['src/main.ts'], bundle: true, minify: true, format: 'iife', target: 'es2020', write: false, legalComments: 'none', logLevel: 'warning' });
+const r = await build({ entryPoints: ['src/main.ts'], bundle: true, minify: true, format: 'iife', target: 'es2020', write: false, legalComments: 'none', logLevel: 'warning', loader: { '.webp': 'dataurl' } });
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const caveat = readFileSync('hand.woff2').toString('base64');
 let html = readFileSync('template.html', 'utf8');
