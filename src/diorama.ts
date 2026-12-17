@@ -249,7 +249,7 @@ async function boot(): Promise<void> {
     if (rot > 50 || rot < -50) rot -= Math.round(rot / TAU) * TAU;
     tree.spin = rot;
     const v = bustV();
-    tree.alphaMul = 1 - 0.68 * v * (1 - smooth(0.3, 0.75, Math.abs(Math.sin(rot))));
+    tree.alphaMul = 1 - smooth(0, 0.5, -Math.cos(rot));   // el árbol se desvanece del todo antes de la vista trasera: solo queda el busto
     if (!RM || tree.busy) tree.update(dt, now);
     glowK += ((message ? 0 : 1) - glowK) * Math.min(1, dt * 2.5);
     if (message && againAt && now > againAt) { endBox.classList.add('on'); againAt = 0; }
