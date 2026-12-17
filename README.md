@@ -34,12 +34,16 @@ Parisienne va incrustada; DM Sans se carga desde Google Fonts.
 
 Cobalt con el busto de puntos (clic: 2894.studio/busto), el correo de contacto (clicable).
 
-## Versiones (rama `exploraciones`)
+## Versiones
 
 - `index.html` — tarjeta 3D (three.js). Fuente: `template.html` + `src/main.ts`.
-- `experiencia.html` — experiencia a pantalla completa, sin scroll ni tarjeta: fondo cobalt, árbol de dígitos, nieve, guirnaldas en el borde superior y el trineo con los renos sobre la montaña de dígitos. Fuente: `template-experiencia.html` + `src/experiencia.ts`.
-- `diorama-b.html` (Giro B) — experiencia en la que el árbol gira 360° arrastrando (ratón o dedo, con inercia; también ← →). El árbol es un volumen (cara delantera y trasera ordenadas por profundidad, `DigitTree` en modo `volume`); por detrás aparece el busto de 2894_ con el correo. La montaña de dígitos y el trineo son los de la experiencia y no giran. Fuente: `template-diorama.html` + `src/diorama.ts`.
-- `diorama-c.html` (Giro C) — igual que B más pistas para pulsar el trineo: primer regalo automático a los ~7 s si nadie lo ha pulsado, etiqueta «Ahora hazlo tú» que sigue al trineo y contador de regalos. Mismo código; `define: __HINTS__` en `build.mjs` la activa.
+- `diorama-c.html` (Giro C) — experiencia a pantalla completa sin scroll, fondo cobalt: el árbol de dígitos gira 360° arrastrando (ratón o dedo, con inercia; también ← →) y es un volumen (`DigitTree` en modo `volume`); por detrás aparece el busto de 2894_ con el correo. La montaña de dígitos y el trineo con los renos no giran. Pistas para pulsar el trineo: primer regalo automático a los ~7 s si nadie lo ha pulsado, etiqueta «Ahora hazlo tú» que sigue al trineo y contador de regalos. Fuente: `template-diorama.html` + `src/diorama.ts` (`define: __HINTS__` en `build.mjs`).
   Al llegar a **10 regalos** (solo los toques reales) el árbol se deshace de arriba abajo y los mismos dígitos se recolocan formando «Feliz Navidad 2026»; la escena gira a la vista frontal y aparece el botón «Volver al árbol» (restaura el árbol y reinicia el contador).
-- Comparten los módulos (`digitTree`, `decor`, `scene`, `snow`, `clasp`, `digits`) y tienen pestañas para cambiar de versión. `src/theme.ts` da el tema de los dígitos del trineo, los renos, las guirnaldas y el suelo: claro en la tarjeta, oscuro (sobre cobalt) en la experiencia; se elige al empaquetar (`define: __DARK__` en `build.mjs`).
-- `node build.mjs` genera las cuatro (`index`, `experiencia`, `diorama-b`, `diorama-c`).
+- Comparten los módulos (`digitTree`, `decor`, `scene`, `snow`, `clasp`, `digits`) y tienen pestañas para cambiar de versión. `src/theme.ts` da el tema de los dígitos: claro en la tarjeta, oscuro (sobre cobalt) en el Giro C; se elige al empaquetar (`define: __DARK__` en `build.mjs`).
+- `node build.mjs` genera las dos (`index`, `diorama-c`).
+
+## Ramas
+
+- `main`: tarjeta 3D + Giro C.
+- `exploraciones`: archivo completo de las exploraciones (además, Experiencia y Giro B).
+- `giro-c-web`: Giro C con el botón «Descubre nuestra nueva web» en el mensaje final.

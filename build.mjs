@@ -3,11 +3,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const caveat = readFileSync('hand.woff2').toString('base64');
 const msgFont = readFileSync('message.woff2').toString('base64');
 const fonts = `@font-face{font-family:"Parisienne";font-weight:400;font-style:normal;font-display:block;src:url(data:font/woff2;base64,${caveat}) format("woff2")}@font-face{font-family:"Fuzzy Bubbles";font-weight:700;font-style:normal;font-display:block;src:url(data:font/woff2;base64,${msgFont}) format("woff2")}`;
-/** Versiones: la tarjeta 3D (index.html, tema claro) y la experiencia a pantalla completa (experiencia.html, tema oscuro sobre cobalt). */
+/** Versiones: la tarjeta 3D (index.html, tema claro) y el Giro C (diorama-c.html, tema oscuro sobre cobalt). */
 const PAGES = [
   ['src/main.ts', 'template.html', 'index.html', false, false],
-  ['src/experiencia.ts', 'template-experiencia.html', 'experiencia.html', true, false],
-  ['src/diorama.ts', 'template-diorama.html', 'diorama-b.html', true, false],   // giro B: árbol giratorio sobre la montaña, trineo como en la experiencia
   ['src/diorama.ts', 'template-diorama.html', 'diorama-c.html', true, true]     // giro C: como B + pistas del trineo (primer regalo automático, etiqueta y contador)
 ];
 for (const [entry, template, out, dark, hints] of PAGES) {
