@@ -1,4 +1,5 @@
-import { CONFIG, COLORS, FONT_FAMILY, PAGE } from './config';
+import { CONFIG, FONT_FAMILY, PAGE } from './config';
+import { C } from './theme';
 import { buildSprites, TONES } from './digits';
 
 const { texW: TW } = PAGE;
@@ -19,15 +20,15 @@ function makeBall(R: number, pal: 0 | 1 | 2, band: boolean, dpr: number): Sprite
   const L = [-0.42, -0.5, 0.76];
   const pick = (lam: number, inBand: boolean): [string, number] => {
     if (pal === 0) {
-      if (inBand) return lam > 0.2 ? [COLORS.sky, 1] : [COLORS.cobalt, 1];
-      return lam > 0.62 ? [COLORS.sky, 1] : lam > -0.05 ? [COLORS.cobalt, 1] : [COLORS.ink, 0.9];
+      if (inBand) return lam > 0.2 ? [C.sky, 1] : [C.cobalt, 1];
+      return lam > 0.62 ? [C.sky, 1] : lam > -0.05 ? [C.cobalt, 1] : [C.ink, 0.9];
     }
     if (pal === 1) {
-      if (inBand) return lam > 0.2 ? [COLORS.cobalt, 1] : [COLORS.ink, 0.9];
-      return lam > 0.5 ? [COLORS.sky, 0.85] : lam > 0.0 ? [COLORS.sky, 1] : lam > -0.5 ? [COLORS.cobalt, 1] : [COLORS.ink, 0.85];
+      if (inBand) return lam > 0.2 ? [C.cobalt, 1] : [C.ink, 0.9];
+      return lam > 0.5 ? [C.sky, 0.85] : lam > 0.0 ? [C.sky, 1] : lam > -0.5 ? [C.cobalt, 1] : [C.ink, 0.85];
     }
-    if (inBand) return lam > 0.2 ? [COLORS.sky, 1] : [COLORS.cobalt, 1];
-    return lam > 0.82 ? [COLORS.sky, 1] : lam > 0.4 ? [COLORS.cobalt, 1] : [COLORS.ink, 0.92];
+    if (inBand) return lam > 0.2 ? [C.sky, 1] : [C.cobalt, 1];
+    return lam > 0.82 ? [C.sky, 1] : lam > 0.4 ? [C.cobalt, 1] : [C.ink, 0.92];
   };
   const rows = Math.ceil(R / (step * 0.866)) + 1;
   for (let j = -rows; j <= rows; j++) {
@@ -44,7 +45,7 @@ function makeBall(R: number, pal: 0 | 1 | 2, band: boolean, dpr: number): Sprite
     }
   }
   // casquillo y argolla, también de dígitos
-  g.fillStyle = COLORS.ink; g.globalAlpha = 0.95;
+  g.fillStyle = C.ink; g.globalAlpha = 0.95;
   const cs = Math.max(4, R * 0.17), capY = cy - R * 0.98;
   for (let r = 0; r < 3; r++) for (let k = -(1 + (r === 2 ? 1 : 0)); k <= 1 + (r === 2 ? 1 : 0); k++) {
     g.font = `700 ${cs.toFixed(1)}px ${FONT_FAMILY}`; g.fillText(DIG[(k + r * 2 + 8) % 4] ?? '8', cx + k * cs * 0.62, capY - r * cs * 0.58);
@@ -71,7 +72,7 @@ function drawCoil(g: CanvasRenderingContext2D, c: Coil, x: number, y: number, ro
         if ((z >= 0 ? 1 : 0) !== pass) continue;
         const px = Math.sin(a) * c.R, py = u * c.L, size = sz * (0.62 + 0.42 * (z + 1) / 2 * 1.3);
         const front = z > 0.25, mid = z > -0.25;
-        g.fillStyle = front ? (s === 0 ? COLORS.cobalt : COLORS.ink) : mid ? COLORS.sky : COLORS.sky;
+        g.fillStyle = front ? (s === 0 ? C.cobalt : C.ink) : mid ? C.sky : C.sky;
         g.globalAlpha = (front ? 1 : mid ? 0.85 : 0.5) * 1;
         g.font = `700 ${size.toFixed(1)}px ${FONT_FAMILY}`;
         g.fillText(DIG[(k * 2 + s) % 4] ?? '2', px, py);
@@ -116,6 +117,8 @@ interface Rope {
   th: number; om: number;
   aY: number; aV: number; mode: 'wait' | 'fall' | 'hang' | 'reel' | 'gone'; delay: number; bounces: number; f: number; reelT: number;
   x0: number; x1: number;
+  /** Excluida por el diseño (p. ej. cae sobre el logo): no cuelga. */
+  skip?: boolean;
 }
 
 /**
@@ -197,6 +200,7 @@ export class HangingDecor {
     const order = this.ropes.map((_, i) => i).sort((a, b) => Math.abs((this.ropes[a] as Rope).ax - TW) - Math.abs((this.ropes[b] as Rope).ax - TW));
     this.ropes.forEach((r, i) => {
       r.f = 1; r.bounces = 0; r.reelT = 0;
+      if (r.skip) { r.f = 0; r.mode = 'gone'; return; }
       if (reduced) { r.aY = 0; r.aV = 0; r.mode = 'hang'; this.place(r); return; }
       r.aY = -(r.Ls + r.size + 40); r.aV = 650; r.mode = 'wait';
       r.delay = 0.05 + (order.indexOf(i) % 8) * 0.07 + rand(0, 0.12) + Math.floor(order.indexOf(i) / 8) * 0.25;
@@ -205,6 +209,13 @@ export class HangingDecor {
     });
     this.dirtyL = this.dirtyR = true;
     if (reduced) this.paint();
+  }
+
+  /** Excluye las cuerdas cuyo ancla `ax` (px de textura) cumpla `pred`. Devuelve true si cambió el conjunto (hay que volver a `show`). */
+  skipWhere(pred: (ax: number) => boolean): boolean {
+    let changed = false;
+    for (const r of this.ropes) { const s = pred(r.ax); if (s !== !!r.skip) { r.skip = s; changed = true; if (s) { r.mode = 'gone'; r.f = 0; } } }
+    return changed;
   }
 
   /** Se recogen hacia el borde (el hilo se enrolla y el adorno sube). */

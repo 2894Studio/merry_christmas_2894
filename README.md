@@ -33,3 +33,10 @@ Parisienne va incrustada; DM Sans se carga desde Google Fonts.
 ## Contraportada
 
 Cobalt con el busto de puntos (clic: 2894.studio/busto), el correo de contacto (clicable).
+
+## Versiones (rama `exploraciones`)
+
+- `index.html` — tarjeta 3D (three.js). Fuente: `template.html` + `src/main.ts`.
+- `experiencia.html` — experiencia a pantalla completa, sin scroll ni tarjeta: fondo cobalt, árbol de dígitos, nieve, guirnaldas en el borde superior y el trineo con los renos sobre la montaña de dígitos. Fuente: `template-experiencia.html` + `src/experiencia.ts`.
+- Comparten los módulos (`digitTree`, `decor`, `scene`, `snow`, `clasp`, `digits`) y tienen pestañas para cambiar de versión. `src/theme.ts` da el tema de los dígitos del trineo, los renos, las guirnaldas y el suelo: claro en la tarjeta, oscuro (sobre cobalt) en la experiencia; se elige al empaquetar (`define: __DARK__` en `build.mjs`).
+- `node build.mjs` genera las dos.

@@ -1,9 +1,10 @@
-import { COLORS, FONT_FAMILY, PAGE } from './config';
+import { FONT_FAMILY, PAGE } from './config';
+import { C } from './theme';
 
 const { texW: TW, texH: TH } = PAGE;
 
 /** Tonos del estilo numérico: [color, opacidad]. Índice = "kind" (0 cuerpo · 1 luz · 2 sombra). */
-export const TONES: Array<[string, number]> = [[COLORS.cobalt, 1], [COLORS.sky, 1], [COLORS.ink, 0.82]];
+export const TONES: Array<[string, number]> = [[C.cobalt, 1], [C.sky, 1], [C.ink, 0.82]];
 export const SP = 20;     // lado del sprite (px de textura) cuando escala = 1
 export const GLYPH = 10;  // tamaño del dígito dentro del sprite
 
@@ -49,9 +50,9 @@ export function sampleMask(draw: (g: CanvasRenderingContext2D) => void, stepX: n
 
 export interface Palette { body: [string, number]; lit: [string, number]; shade: [string, number] }
 export const PAL = {
-  cobalt: { body: [COLORS.cobalt, 1], lit: [COLORS.sky, 1], shade: [COLORS.ink, 0.85] } as Palette,
-  ink: { body: [COLORS.ink, 0.92], lit: [COLORS.cobalt, 1], shade: [COLORS.ink, 1] } as Palette,
-  sky: { body: [COLORS.sky, 1], lit: [COLORS.sky, 0.7], shade: [COLORS.cobalt, 1] } as Palette
+  cobalt: { body: [C.cobalt, 1], lit: [C.sky, 1], shade: [C.ink, 0.85] } as Palette,
+  ink: { body: [C.ink, 0.92], lit: [C.cobalt, 1], shade: [C.ink, 1] } as Palette,
+  sky: { body: [C.hillBody, 1], lit: [C.hillBody, 0.7], shade: [C.hillShade, 1] } as Palette
 };
 
 export interface PartSprite { c: HTMLCanvasElement; w: number; h: number }

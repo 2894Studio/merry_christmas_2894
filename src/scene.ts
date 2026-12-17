@@ -1,4 +1,5 @@
-import { CONFIG, COLORS, PAGE } from './config';
+import { CONFIG, PAGE } from './config';
+import { C } from './theme';
 import { buildSprites, digitPart, PAL, PartSprite, Palette, sampleMask, TONES } from './digits';
 import { DW } from './decor';
 
@@ -15,7 +16,7 @@ const clamp = (x: number, a: number, b: number): number => Math.min(b, Math.max(
 export const groundY = (x: number): number => 1272 + 17 * Math.sin(0.0046 * x + 0.8) + 8 * Math.sin(0.0125 * x + 2);
 const slopeAt = (x: number): number => Math.atan2(groundY(x + 14) - groundY(x - 14), 28);
 
-const FAR: Palette = { body: [COLORS.sky, 1], lit: [COLORS.sky, 0.7], shade: [COLORS.cobalt, 0.9] };
+const FAR: Palette = { body: [C.far, 1], lit: [C.far, 0.7], shade: [C.hillShade, 0.9] };
 
 /* ───────────────────────── piezas dibujadas con dígitos ───────────────────────── */
 type Draw = (g: CanvasRenderingContext2D) => void;
@@ -79,9 +80,9 @@ function makeParts(): Parts {
   const ribbon = (g: CanvasRenderingContext2D): void => { g.fillRect(17, 8, 7, 30); g.beginPath(); g.ellipse(14, 5, 7, 4.4, -0.5, 0, Math.PI * 2); g.ellipse(26, 5, 7, 4.4, 0.5, 0, Math.PI * 2); g.fill(); };
   const stripes = (g: CanvasRenderingContext2D): void => { g.fillRect(2, 22, 36, 6); g.beginPath(); g.arc(20, 4, 6, 0, Math.PI * 2); g.fill(); };
   const gifts = [
-    compose(40, 40, [digitPart(40, 40, box, PAL.cobalt, 4, 5.8, DIG), digitPart(40, 40, ribbon, { body: [COLORS.sky, 1], lit: [COLORS.sky, 1], shade: [COLORS.sky, 1] }, 4, 5.6, DIG)]),
-    compose(40, 40, [digitPart(40, 40, box, PAL.sky, 4, 5.8, DIG), digitPart(40, 40, ribbon, { body: [COLORS.cobalt, 1], lit: [COLORS.cobalt, 1], shade: [COLORS.ink, 1] }, 4, 5.6, DIG)]),
-    compose(40, 40, [digitPart(40, 40, box, PAL.ink, 4, 5.8, DIG), digitPart(40, 40, stripes, { body: [COLORS.sky, 1], lit: [COLORS.sky, 1], shade: [COLORS.sky, 1] }, 4, 5.6, DIG)])
+    compose(40, 40, [digitPart(40, 40, box, PAL.cobalt, 4, 5.8, DIG), digitPart(40, 40, ribbon, { body: [C.sky, 1], lit: [C.sky, 1], shade: [C.sky, 1] }, 4, 5.6, DIG)]),
+    compose(40, 40, [digitPart(40, 40, box, PAL.sky, 4, 5.8, DIG), digitPart(40, 40, ribbon, { body: [C.cobalt, 1], lit: [C.cobalt, 1], shade: [C.ink, 1] }, 4, 5.6, DIG)]),
+    compose(40, 40, [digitPart(40, 40, box, PAL.ink, 4, 5.8, DIG), digitPart(40, 40, stripes, { body: [C.sky, 1], lit: [C.sky, 1], shade: [C.sky, 1] }, 4, 5.6, DIG)])
   ];
   /* Papá Noel (90×130): abrigo y gorro cobalt, barba/bigote/ribete/pompón en cielo, cinturón tinta; el brazo que saluda es aparte */
   const SW = 90, SHT = 130;
@@ -98,18 +99,18 @@ function makeParts(): Parts {
   const face = (g: CanvasRenderingContext2D): void => { blob(g, 45, 53, 16, 14); };
   const eyes = (g: CanvasRenderingContext2D): void => { blob(g, 39, 51, 2.8, 2.8); blob(g, 51, 51, 2.8, 2.8); };
   const belt = (g: CanvasRenderingContext2D): void => { g.fillRect(22, 114, 46, 9); g.fillRect(40, 112, 12, 13); };
-  const WHITE: Palette = { body: [COLORS.sky, 0.28], lit: [COLORS.cobalt, 1], shade: [COLORS.ink, 0.85] };
+  const WHITE: Palette = { body: [C.sky, 0.28], lit: [C.cobalt, 1], shade: [C.ink, 0.85] };
   const santa = compose(SW, SHT, [digitPart(SW, SHT, coat, PAL.cobalt, 4.4, 6.2, DIG), digitPart(SW, SHT, belt, PAL.ink, 4.2, 6, DIG)]);
   {                                                  // lo "blanco" (barba, ribete, pompón, cara) borra lo de debajo y se dibuja pálido con contorno
     const g = santa.c.getContext('2d') as CanvasRenderingContext2D;
     g.save(); g.scale(2, 2); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; trim(g); face(g); g.restore();
-    g.drawImage(digitPart(SW, SHT, face, { body: [COLORS.sky, 0.45], lit: [COLORS.sky, 0.6], shade: [COLORS.sky, 0.35] }, 4, 5.6, DIG).c, 0, 0, SW * 2, SHT * 2);
+    g.drawImage(digitPart(SW, SHT, face, { body: [C.sky, 0.45], lit: [C.sky, 0.6], shade: [C.sky, 0.35] }, 4, 5.6, DIG).c, 0, 0, SW * 2, SHT * 2);
     g.drawImage(digitPart(SW, SHT, trim, WHITE, 4, 5.8, DIG).c, 0, 0, SW * 2, SHT * 2);
     g.drawImage(digitPart(SW, SHT, eyes, PAL.ink, 2.4, 3.8, DIG).c, 0, 0, SW * 2, SHT * 2);
   }
   const arm = compose(44, 20, [
     digitPart(44, 20, (g) => { g.lineCap = 'round'; bar(g, 6, 10, 30, 10, 9); }, PAL.cobalt, 4.2, 6, DIG),
-    digitPart(44, 20, (g) => { blob(g, 35, 10, 5.5, 5.5); }, { body: [COLORS.sky, 0.55], lit: [COLORS.sky, 0.75], shade: [COLORS.sky, 0.4] }, 3.6, 5.2, DIG)
+    digitPart(44, 20, (g) => { blob(g, 35, 10, 5.5, 5.5); }, { body: [C.sky, 0.55], lit: [C.sky, 0.75], shade: [C.sky, 0.4] }, 3.6, 5.2, DIG)
   ]);
   return { torso, head, antlers, thigh, shin, thighFar, shinFar, sleigh, sack, gifts, santa, arm };
 }
@@ -128,7 +129,7 @@ function paintGround(): { front: HTMLCanvasElement } {
     g.globalAlpha = 1;
   };
   const [front, fg] = make();
-  fillDigits(fg, groundY, PAL.sky, 6.4, 5.6, 9.2, '#CCE1FC');
+  fillDigits(fg, groundY, PAL.sky, 6.4, 5.6, 9.2, C.hill);
   // lomo: la sombra suave del pliegue sigue cruzando el suelo
   fg.globalCompositeOperation = 'source-atop';
   for (const [x0, x1, a0, a1] of [[TW - 110, TW, 0, 0.1], [TW, TW + 110, 0.1, 0]] as const) {

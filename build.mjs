@@ -3,8 +3,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const caveat = readFileSync('hand.woff2').toString('base64');
 const msgFont = readFileSync('message.woff2').toString('base64');
 const fonts = `@font-face{font-family:"Parisienne";font-weight:400;font-style:normal;font-display:block;src:url(data:font/woff2;base64,${caveat}) format("woff2")}@font-face{font-family:"Fuzzy Bubbles";font-weight:700;font-style:normal;font-display:block;src:url(data:font/woff2;base64,${msgFont}) format("woff2")}`;
-for (const [entry, template, out] of [['src/main.ts', 'template.html', 'index.html']]) {
-  const r = await build({ entryPoints: [entry], bundle: true, minify: true, format: 'iife', target: 'es2020', write: false, legalComments: 'none', logLevel: 'warning', loader: { '.webp': 'dataurl', '.png': 'dataurl' } });
+/** Versiones: la tarjeta 3D (index.html, tema claro) y la experiencia a pantalla completa (experiencia.html, tema oscuro sobre cobalt). */
+for (const [entry, template, out, dark] of [['src/main.ts', 'template.html', 'index.html', false], ['src/experiencia.ts', 'template-experiencia.html', 'experiencia.html', true]]) {
+  const r = await build({ entryPoints: [entry], bundle: true, minify: true, format: 'iife', target: 'es2020', write: false, legalComments: 'none', logLevel: 'warning', loader: { '.webp': 'dataurl', '.png': 'dataurl' }, define: { __DARK__: String(dark) } });
   const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const html = readFileSync(template, 'utf8').replace('/*__CAVEAT__*/', () => fonts).replace('/*__BUNDLE__*/', () => js);
   writeFileSync(out, html);
