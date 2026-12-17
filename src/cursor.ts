@@ -4,7 +4,7 @@ import { makeGiftSprites } from './gifts';
 
 /**
  * Cursor propio con el estilo «dibujo» de los regalos: una mano (guante blanco con puño rojo, contorno azul marino y rayado en la sombra)
- * en tres poses —abierta, señalando y puño— y, cuando ya se han cogido todos los regalos, un regalo.
+ * en tres poses —abierta, pinza (índice y pulgar para coger) y puño— y, cuando ya se han cogido todos los regalos, un regalo.
  * Es un lienzo que sigue al puntero (no el cursor del sistema), así se ve nítido en cualquier pantalla y no depende de los límites de tamaño de los cursores CSS.
  */
 export type Pose = 'open' | 'point' | 'fist' | 'gift';
@@ -25,7 +25,7 @@ const SIZE = 36;
 const K = SIZE / 40;
 const HOT: Record<Pose, [number, number]> = {
   open: [20 * K, 5 * K],      // punta del dedo corazón
-  point: [17.5 * K, 4 * K],   // punta del índice
+  point: [13.5 * K, 11 * K],   // punto de la pinza
   fist: [20 * K, 20 * K],
   gift: [20 * K, 20 * K]
 };
@@ -51,14 +51,14 @@ export class HandCursor {
       }, 'hnd'),
       cuff(10, 20)
     ]);
-    const point = compose([
+    const point = compose([       // pinza: índice y pulgar se juntan para coger un regalo
       r((g) => {
-        g.beginPath(); g.roundRect(10.5, 19, 19, 13.5, 6); g.fill();
-        bar(g, 16.5, 22, 16.5, 5.5, 5);                                                                                                         // índice
-        blob(g, 22.2, 21.5, 3.3, 3.1); blob(g, 26, 22.6, 3.2, 3); blob(g, 28.2, 25.4, 2.7, 2.8);                                                // dedos doblados
-        bar(g, 11.5, 27.5, 7, 23, 4.6);                                                                                                         // pulgar
+        g.beginPath(); g.roundRect(11, 21, 19, 11.5, 6); g.fill();
+        blob(g, 25.4, 23.2, 3, 3); blob(g, 28.4, 24.8, 2.8, 2.8); blob(g, 29, 27.6, 2.4, 2.5);                                                   // dedos doblados
+        g.lineWidth = 5.4; g.beginPath(); g.moveTo(22, 24); g.lineTo(22.6, 13.5); g.quadraticCurveTo(22.8, 9, 18.6, 9.2); g.stroke();             // índice, con la punta curvada hacia el pulgar
+        g.lineWidth = 5.6; g.beginPath(); g.moveTo(13, 28); g.quadraticCurveTo(4.6, 25.5, 5.6, 18.5); g.quadraticCurveTo(6.2, 14.4, 8.8, 12.6); g.stroke();   // pulgar, que sube al otro lado de la pinza
       }, 'hnd'),
-      cuff(10.5, 19)
+      cuff(11, 19)
     ]);
     const fist = compose([
       r((g) => {
