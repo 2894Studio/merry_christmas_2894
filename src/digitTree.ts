@@ -24,7 +24,12 @@ interface Glyph {
   flex: number; hot: number;
   /** profundidad (px) sobre el eje del árbol: permite girarlo en 3D */
   z: number;
+  /** transformación en mensaje: destino de profundidad, escala y opacidad (se acercan suavemente), instante de salida y estado final */
+  zT: number; sT: number; aT: number; at: number; to?: Look; orig?: Look;
 }
+
+/** Aspecto/posición de reposo de un dígito (el del árbol o el del mensaje). */
+interface Look { hx: number; hy: number; z: number; col: number; alpha: number; s: number; role: Role; flex: number }
 
 export interface DigitTreeOptions {
   digits: string; width: number; height: number; fontFamily: string; reduced: boolean;
@@ -385,13 +390,98 @@ export class DigitTree {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const g of this.glyphs) { x0 = Math.min(x0, g.hx); y0 = Math.min(y0, g.hy); x1 = Math.max(x1, g.hx); y1 = Math.max(y1, g.hy); }
     Object.assign(this.bounds, { x0: x0 - 30, y0: y0 - 30, x1: x1 + 30, y1: y1 + 30 });
+    // aspecto de origen de cada dígito (para poder volver del mensaje al árbol)
+    for (const g of this.glyphs) { g.zT = g.z; g.sT = g.s; g.aT = g.alpha; g.at = Infinity; g.to = undefined; g.orig = { hx: g.hx, hy: g.hy, z: g.z, col: g.col, alpha: g.alpha, s: g.s, role: g.role, flex: g.flex }; }
     this.sprites.clear();
+  }
+
+  /* ---------- Transformación árbol ⇄ mensaje ---------- */
+  /** true mientras los dígitos viajan hacia su nuevo sitio */
+  get busy(): boolean { return this.morphing; }
+  /** true si ahora mismo forman el mensaje (o van hacia él) */
+  message = false;
+  private morphing = false;
+  private morphEnd = 0;
+
+  /** Los dígitos del árbol se reordenan, sin cortes, para formar `lines` (en orden de arriba abajo, centradas en el árbol). */
+  formMessage(lines: string[], cy = 700, maxW = 720): void {
+    const gs = this.glyphs, n = gs.length;
+    const c = document.createElement('canvas'); c.width = this.o.width; c.height = this.o.height;
+    const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return;
+    const fam = this.o.fontFamily;
+    g.font = `700 100px ${fam}`;
+    const wEm = Math.max(...lines.map((l) => g.measureText(l).width)) / 100;
+    const F = Math.min(230, maxW / wEm), LHm = F * 0.98, top = cy - (LHm * (lines.length - 1)) / 2;
+    g.font = `700 ${F}px ${fam}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+    lines.forEach((l, i) => g.fillText(l, this.cx, top + i * LHm));
+    const img = g.getImageData(0, 0, c.width, c.height).data;
+    let P = 0; for (let i = 3; i < img.length; i += 4) if ((img[i] as number) > 127) P++;
+    const st = clamp(Math.sqrt(P / (n * 0.92)), 4.6, 12);
+    const T: { x: number; y: number }[] = [];
+    for (let y = st / 2; y < c.height; y += st) for (let x = st / 2; x < c.width; x += st) {
+      if ((img[(Math.floor(y) * c.width + Math.floor(x)) * 4 + 3] as number) > 127) T.push({ x: x + (Math.random() - 0.5) * st * 0.5, y: y + (Math.random() - 0.5) * st * 0.5 });
+    }
+    // si sobran puntos, se descartan al azar
+    while (T.length > n) T.splice(Math.floor(Math.random() * T.length), 1);
+    // emparejado por orden (arriba→abajo, izquierda→derecha) para que cada dígito recorra poco camino
+    const band = 26;
+    const keyG = (q: { hx: number; hy: number }): number => Math.floor(q.hy / band) * 4096 + q.hx;
+    const keyT = (q: { x: number; y: number }): number => Math.floor(q.y / band) * 4096 + q.x;
+    const order = gs.map((_, i) => i).sort((a, b) => keyG(gs[a] as Glyph) - keyG(gs[b] as Glyph));
+    T.sort((a, b) => keyT(a) - keyT(b));
+    const m = T.length, spare: number[] = [];
+    const used = new Uint8Array(n);
+    // los `m` dígitos elegidos a intervalos regulares del orden ocupan los puntos del texto; el resto se funde en ellos
+    for (let k = 0; k < m; k++) {
+      const gi = order[Math.min(n - 1, Math.floor(((k + 0.5) * n) / m))] as number;
+      const t = T[k] as { x: number; y: number }, q = gs[gi] as Glyph;
+      used[gi] = 1;
+      this.setTarget(q, { hx: t.x, hy: t.y, z: 0, col: Math.random() < 0.15 ? COL_CLOUD : COL_WHITE, alpha: 1, s: clamp(st / 8.4, 0.55, 1.15) * (0.92 + Math.random() * 0.16), role: 'leaf', flex: 0.45 });
+    }
+    for (let i = 0; i < n; i++) if (!used[i]) spare.push(i);
+    for (const i of spare) {
+      const q = gs[i] as Glyph, t = T[Math.floor(Math.random() * m)] as { x: number; y: number };
+      this.setTarget(q, { hx: t.x, hy: t.y, z: 0, col: COL_WHITE, alpha: 0, s: 0.5, role: 'leaf', flex: 0.6 });
+    }
+    this.message = true; this.lightsOn = false; this.beginMorph();
+  }
+
+  /** Vuelve del mensaje al árbol. */
+  restoreTree(): void {
+    for (const q of this.glyphs) if (q.orig) this.setTarget(q, q.orig);
+    this.message = false; this.lightsOn = true; this.beginMorph();
+  }
+
+  private setTarget(q: Glyph, to: Look): void { q.to = to; q.at = Infinity; }
+
+  /** Calcula la salida escalonada (de arriba abajo, con algo de azar) y arranca. */
+  private beginMorph(): void {
+    let end = 0;
+    for (const q of this.glyphs) {
+      if (!q.to) continue;
+      const d = this.time + 0.9 * clamp((q.hy - 232) / 964, 0, 1) + Math.random() * 0.4;
+      q.at = d; end = Math.max(end, d);
+    }
+    this.morphing = true; this.morphEnd = end + 1.8; this.active = true;
+  }
+
+  private stepMorph(g: Glyph, h: number): void {
+    if (g.at <= this.time && g.to) {
+      const to = g.to;
+      g.hx = to.hx; g.hy = to.hy; g.zT = to.z; g.sT = to.s; g.aT = to.alpha; g.col = to.col; g.role = to.role; g.flex = to.flex;
+      // un soplo al soltarse: los dígitos se elevan y giran un poco antes de asentarse
+      const a = Math.random() * 6.283;
+      g.vx += Math.cos(a) * 140; g.vy += Math.sin(a) * 140 - 90; g.w += (Math.random() - 0.5) * 6;
+      g.at = Infinity; g.to = undefined;
+    }
+    const k = Math.min(1, h * 4.5);
+    g.z += (g.zT - g.z) * k; g.s += (g.sT - g.s) * k; g.alpha += (g.aT - g.alpha) * k;
   }
 
   private mk(ch: string, role: Role, col: number, s: number, alpha: number, x: number, y: number): Glyph {
     return {
       ch, role, col, s, alpha, hx: x, hy: y, x, y, vx: 0, vy: 0, a: 0, w: 0,
-      r: FS * 0.3 * s, phase: Math.random() * 6.283, speed: 1.4 + Math.random() * 2.2, u: 0, garland: 0, flex: 0.5, hot: 0, z: 0
+      r: FS * 0.3 * s, phase: Math.random() * 6.283, speed: 1.4 + Math.random() * 2.2, u: 0, garland: 0, flex: 0.5, hot: 0, z: 0, zT: 0, sT: s, aT: alpha, at: Infinity
     };
   }
 
@@ -473,7 +563,10 @@ export class DigitTree {
     const th = this.yaw + this.spin, cyaw = Math.cos(th), syaw = Math.sin(th);
     const sgn = cyaw < 0 && this.o.volume ? -1 : 1;
     const pvx = clamp(p.vx, -800, 800), pvy = clamp(p.vy, -800, 800);
+    const morphing = this.morphing;
+    if (morphing && this.time > this.morphEnd) this.morphing = false;
     for (const g of gs) {
+      if (morphing) this.stepMorph(g, h);
       const hx = g.hx + (breathe ? Math.sin(this.time * 1.1 + g.phase) * breathe * (0.4 + g.flex) : 0);
       const hy = g.hy + (breathe ? Math.cos(this.time * 0.9 + g.phase) * breathe * (0.4 + g.flex) : 0);
       // rama blanda = muelle más suave y menos amortiguado (se balancea un par de veces)

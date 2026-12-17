@@ -9,7 +9,7 @@ import { BackBust } from './bust';
 /* Giro: experiencia a pantalla completa en la que el árbol gira 360° al arrastrar (ratón o dedo, con inercia).
    El árbol es un volumen (cara delantera y trasera); por detrás aparece el busto de 2894_ con el correo. La montaña de dígitos y el trineo
    son los de la experiencia (no giran). Logo, pestañas, nieve y guirnaldas fijos.
-   Giro C (`__HINTS__`): además enseña a pulsar el trineo (primer regalo automático, etiqueta que sigue al trineo y contador de regalos). */
+   Giro C (`__HINTS__`): además enseña a pulsar el trineo (primer regalo automático, etiqueta que sigue al trineo y contador de regalos) y, al llegar a 10 regalos, el árbol se transforma en «Feliz Navidad 2026». */
 
 declare const __HINTS__: boolean | undefined;
 const HINTS = typeof __HINTS__ !== 'undefined' && __HINTS__;
@@ -23,6 +23,7 @@ const TREE_TOP = 232, TREE_BASE = 1196;     // extremos del árbol (estrella y b
 const MIN_W = 1100;                         // ancho mínimo al que se muestran las guirnaldas (canvas de 2048)
 const TAU = Math.PI * 2;
 const OY = TH - SH;                         // modo plano: la franja de la montaña cubre y ∈ [OY, TH] de la página
+const GOAL = 10;                            // giro C: regalos que hacen falta para que el árbol se transforme en el mensaje
 const AUTO_GIFT_MS = 7000;                  // giro C: espera antes de soltar el primer regalo solo
 const MAIL = 'hey@2894studio.com';
 
@@ -43,6 +44,7 @@ async function boot(): Promise<void> {
   const tree = new DigitTree({ digits: CONFIG.digits, width: TW, height: TH, fontFamily: FONT_FAMILY, reduced: RM, volume: true });
   tree.build();
   const glow = glowCanvas();
+  let glowK = 1;                               // brillo de la estrella (se apaga al formar el mensaje)
   let TS = 1;                                  // resolución del canvas del árbol respecto a la textura lógica
   let lastTree = -1, lastSpin = NaN;
   const paintTree = (now: number, force = false): void => {
@@ -51,7 +53,7 @@ async function boot(): Promise<void> {
     tg.setTransform(1, 0, 0, 1, 0, 0); tg.globalAlpha = 1; tg.globalCompositeOperation = 'source-over';
     tg.clearRect(0, 0, treeCv.width, treeCv.height);
     tree.draw(tg, now / 1000, TS);
-    const g = (RM ? 0.6 : 0.62 + 0.14 * Math.sin(now / 520)) * tree.alphaMul, sz = 290 * TS;
+    const g = (RM ? 0.6 : 0.62 + 0.14 * Math.sin(now / 520)) * tree.alphaMul * glowK, sz = 290 * TS;
     tg.globalCompositeOperation = 'lighter'; tg.globalAlpha = g;
     tg.drawImage(glow, 512 * TS - sz / 2, 292 * TS - sz / 2, sz, sz);
     tg.globalCompositeOperation = 'source-over'; tg.globalAlpha = 1;
@@ -66,7 +68,7 @@ async function boot(): Promise<void> {
   const bust = new BackBust(0, 0, 1000, 0.85);
   bust.init().catch(() => { /* sin busto */ });
   const brand = $('#brand'), tabs = $('#tabs'), mail = $<HTMLAnchorElement>('#mail'), hint = $('#hint'), bustLink = $<HTMLAnchorElement>('#bustLink');
-  const tip = $('#sleighTip'), countEl = $('#giftCount'), countN = $('#giftN');
+  const tip = $('#sleighTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again');
   const worldCv = $<HTMLCanvasElement>('#worldCv');
   const wg = worldCv.getContext('2d') as CanvasRenderingContext2D;
 
@@ -117,7 +119,21 @@ async function boot(): Promise<void> {
   const ptr = { x: 0, y: 0, on: false };
   /* pistas (giro C) */
   let userGifts = 0, autoDone = false, tipSince = 0;
+  let message = false, rotTarget = 0, againAt = 0;
   const t0 = performance.now();
+  const startMessage = (): void => {
+    if (message) return;
+    message = true; rotV = 0; rotTarget = Math.round(rot / TAU) * TAU;
+    tree.formMessage(['Feliz', 'Navidad', '2026']);
+    hint.classList.add('off'); tip.classList.remove('on');
+    againAt = performance.now() + 4200;
+  };
+  const stopMessage = (): void => {
+    message = false; againAt = 0; again.classList.remove('on');
+    tree.restoreTree();
+    userGifts = 0; countN.textContent = '0'; autoDone = true;
+  };
+  again.addEventListener('click', stopMessage);
   const bump = (): void => { countEl.classList.remove('bump'); void countEl.offsetWidth; countEl.classList.add('bump'); };
 
   /* ---------------- punteros ---------------- */
@@ -147,7 +163,7 @@ async function boot(): Promise<void> {
       if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 7) { drag.moved = true; document.body.classList.add('grabbing'); tree.setPointer(null, null, 0); deco.setPointer(null, null); }
       if (drag.moved) {
         const dt = Math.max(0.004, (now - drag.lt) / 1000), d = dxs * rpp();
-        rot += d; rotV += (clamp(d / dt, -7, 7) - rotV) * 0.45;
+        if (!message) { rot += d; rotV += (clamp(d / dt, -7, 7) - rotV) * 0.45; }
         touched = true; hint.classList.add('off');
       }
       drag.lx = e.clientX; drag.lt = now;
@@ -160,7 +176,7 @@ async function boot(): Promise<void> {
   });
   document.documentElement.addEventListener('pointerleave', () => { ptr.on = false; tree.setPointer(null, null, 0); deco.setPointer(null, null); document.body.classList.remove('pointer'); });
   addEventListener('pointerdown', (e) => {
-    if ((e.target as HTMLElement).closest('a')) return;
+    if ((e.target as HTMLElement).closest('a,button')) return;
     drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lx: e.clientX, lt: e.timeStamp, moved: false, hitSleigh: sleighAt(e.clientX, e.clientY) };
     rotV = 0;
     ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true;
@@ -172,7 +188,7 @@ async function boot(): Promise<void> {
     // pulsación (sin arrastre)
     if (d.hitSleigh) {
       const s = scnPt(d.x0, d.y0);
-      if (scn.tap(s.x, s.y) && HINTS) { userGifts++; countN.textContent = String(userGifts); bump(); tipSince = -1; tip.classList.remove('on'); }
+      if (scn.tap(s.x, s.y) && HINTS) { userGifts++; countN.textContent = String(userGifts); bump(); tipSince = -1; tip.classList.remove('on'); if (userGifts >= GOAL) startMessage(); }
       return;
     }
     if (overBust(e.clientX, e.clientY)) { bustLink.click(); return; }
@@ -212,7 +228,7 @@ async function boot(): Promise<void> {
     }
     // etiqueta que sigue al trineo hasta el primer toque real (o unos 20 s)
     const s = sleighScreen();
-    const show = autoDone && userGifts === 0 && tipSince > 0 && now - tipSince < 20000 && !!s;
+    const show = !message && autoDone && userGifts === 0 && tipSince > 0 && now - tipSince < 20000 && !!s;
     tip.classList.toggle('on', show);
     if (s) tip.style.transform = `translate(${s.x.toFixed(1)}px, ${(s.top - 6).toFixed(1)}px) translate(-50%, -100%)`;
   };
@@ -223,7 +239,8 @@ async function boot(): Promise<void> {
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
     snowBack.step(now, RM ? 0 : 1); snowFront.step(now, RM ? 0 : 1);
     // giro: inercia tras soltar
-    if (!drag || !drag.moved) {
+    if (message) { rot += (rotTarget - rot) * Math.min(1, dt * 5); rotV = 0; }
+    else if (!drag || !drag.moved) {
       rot += rotV * dt; rotV *= Math.exp(-2.4 * dt);
       if (Math.abs(rotV) < 0.004) rotV = 0;
     }
@@ -231,8 +248,10 @@ async function boot(): Promise<void> {
     tree.spin = rot;
     const v = bustV();
     tree.alphaMul = 1 - 0.68 * v * (1 - smooth(0.3, 0.75, Math.abs(Math.sin(rot))));
-    if (!RM) tree.update(dt, now);
-    paintTree(now, rotV !== 0 || (drag?.moved ?? false));
+    if (!RM || tree.busy) tree.update(dt, now);
+    glowK += ((message ? 0 : 1) - glowK) * Math.min(1, dt * 2.5);
+    if (message && againAt && now > againAt) { again.classList.add('on'); againAt = 0; }
+    paintTree(now, rotV !== 0 || (drag?.moved ?? false) || tree.busy || glowK > 0.01 !== message);
     scn.update(dt);
     deco.update(dt);
     hints(now);
@@ -256,6 +275,7 @@ async function boot(): Promise<void> {
       tree, deco, scn, lay, bust,
       setRot: (v: number) => { rot = v; rotV = 0; },
       getRot: () => rot, getV: () => rotV, dropped: () => scn.dropped, userGifts: () => userGifts,
+      finish: () => { userGifts = GOAL; startMessage(); }, setGifts: (n: number) => { userGifts = n; }, message: () => message,
       sleigh: () => { const s = sleighScreen(); return s ? { x: s.x, y: s.y, c: 1 } : { x: -1, y: -1, c: 1 }; },
       mail: MAIL
     };
