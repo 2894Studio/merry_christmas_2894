@@ -174,7 +174,7 @@ function paintGround(): { front: HTMLCanvasElement } {
 
 /* ───────────────────────── actores ───────────────────────── */
 interface Puff { x: number; y: number; vx: number; vy: number; age: number; life: number; ch: number }
-interface Gift { x: number; y: number; vx: number; vy: number; rot: number; vr: number; design: number; age: number; bounces: number; rest: boolean }
+interface Gift { x: number; y: number; vx: number; vy: number; rot: number; vr: number; design: number; age: number; bounces: number; rest: boolean; ttl: number }
 interface Leg { off: number; front: boolean; far: boolean }
 const LEGS: Leg[] = [
   { off: 0.1, front: true, far: true }, { off: 0.6, front: false, far: true },
@@ -230,31 +230,58 @@ export class Scene {
   leave(): void { this.leaving = true; }
   private leaving = false;
 
-  hide(): void { this.live = false; this.leaving = false; this.g.clearRect(0, 0, DW, SH); this.markAll(); this.gifts = []; this.puffs = []; this.box.on = false; }
+  hide(): void { this.live = false; this.leaving = false; this.g.clearRect(0, 0, DW, SH); this.markAll(); this.gifts = []; this.puffs = []; this.queue = []; this.box.on = false; }
 
   show(reduced: boolean): void {
     this.reduced = reduced; this.live = true; this.leaving = false; this.t = 0; this.fade = reduced ? 1 : 0; this.mode = 'wait'; this.wait = reduced ? 0 : 1.7;
-    this.dir = 1; this.lead = -60; this.dist = 0; this.gifts = []; this.puffs = []; this.dropped = 0; this.lastPaint = -1;
+    this.dir = 1; this.lead = -60; this.dist = 0; this.gifts = []; this.puffs = []; this.queue = []; this.dropped = 0; this.lastPaint = -1;
     if (reduced) { this.mode = 'pause'; this.lead = DW * 0.62; this.dir = 1; this.dist = 0; }
+    if (!this.convoy) { this.mode = 'pause'; this.wait = 1e9; }
     this.markAll(); this.paint();
   }
 
   private markAll(): void { this.dirtyL = this.dirtyR = true; }
 
   /** ¿Hay trineo bajo el punto (doble página)? */
-  over(x: number, y: number): boolean { const b = this.box; return this.live && b.on && x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1; }
+  over(x: number, y: number): boolean { const b = this.box; return this.live && this.convoy && b.on && x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1; }
 
   /** Pulsación: si cae sobre el trineo suelta un regalo y devuelve true. */
   tap(x: number, y: number): boolean {
     if (!this.over(x, y)) return false;
     const sp = this.mode === 'run' ? 350 * this.dir : 0;
     const gx = this.box.x0 + (this.box.x1 - this.box.x0) * (this.dir > 0 ? 0.36 : 0.64), gy = this.box.y0 + 30;
-    const g: Gift = { x: gx, y: gy, vx: sp * 0.85 + rand(-45, 45), vy: this.reduced ? 0 : -430, rot: rand(-0.4, 0.4), vr: rand(-4, 4), design: Math.floor(Math.random() * 3), age: 0, bounces: 0, rest: false };
+    const g: Gift = { x: gx, y: gy, vx: sp * 0.85 + rand(-45, 45), vy: this.reduced ? 0 : -430, rot: rand(-0.4, 0.4), vr: rand(-4, 4), design: Math.floor(Math.random() * 3), age: 0, bounces: 0, rest: false, ttl: 8.4 };
     if (this.reduced) { g.y = groundY(g.x) - 16; g.rest = true; g.vx = 0; g.vr = 0; }
-    this.gifts.push(g); if (this.gifts.length > 6) this.gifts.shift();
+    this.gifts.push(g); if (this.gifts.length > 30) this.gifts.shift();
     this.squash = 1; this.hop = 1; this.dropped++;
     this.lastPaint = -1;
     return true;
+  }
+
+  private queue: Array<{ at: number; x: number; y: number; vx: number; vy: number }> = [];
+  /**
+   * Explosión de regalos: `n` regalos salen disparados en abanico desde (x, y) (coordenadas de doble página), en tandas rápidas,
+   * rebotan y se quedan en el suelo un buen rato. El trineo da un brinco y suelta nieve.
+   */
+  burst(x: number, y: number, n = 16): void {
+    if (!this.live) return;
+    for (let i = 0; i < n; i++) {
+      const u = n > 1 ? i / (n - 1) : 0.5, ang = -Math.PI / 2 + (u - 0.5) * 2.3 + rand(-0.12, 0.12), v = rand(560, 980);
+      this.queue.push({ at: this.t + i * 0.035 + rand(0, 0.03), x: x + rand(-16, 16), y: y + rand(-6, 6), vx: Math.cos(ang) * v * 0.85, vy: Math.sin(ang) * v * 0.82 });
+    }
+    this.hop = 1; this.squash = 1; this.spawnPuffs(x, y + 20, 10, 140); this.lastPaint = -1;
+  }
+  private flushQueue(): void {
+    if (!this.queue.length) return;
+    const rest: typeof this.queue = [];
+    for (const q of this.queue) {
+      if (q.at > this.t) { rest.push(q); continue; }
+      const g: Gift = { x: q.x, y: q.y, vx: q.vx, vy: q.vy, rot: rand(-0.6, 0.6), vr: rand(-9, 9), design: Math.floor(Math.random() * 3), age: 0, bounces: 0, rest: false, ttl: 14 };
+      if (this.reduced) { g.x = q.x + q.vx * 0.25; g.y = groundY(g.x) - 16; g.rest = true; g.vx = 0; g.vr = 0; g.vy = 0; }
+      this.gifts.push(g); if (this.gifts.length > 30) this.gifts.shift();
+      this.spawnPuffs(q.x, q.y, 1, 60);
+    }
+    this.queue = rest;
   }
 
   update(dt: number): void {
@@ -275,26 +302,40 @@ export class Scene {
         if (this.wait <= 0) { this.dir = -this.dir; this.lead = this.dir > 0 ? -60 : DW + 60; this.mode = 'run'; this.mt = 0; }
       }
     }
+    this.flushQueue();
     // regalos
     for (const g of this.gifts) {
       g.age += dt;
       if (g.rest) continue;
       g.vy += 1800 * dt; g.x += g.vx * dt; g.y += g.vy * dt; g.rot += g.vr * dt;
+      if (g.ttl > 10 && g.y < OY + 24 && g.vy < 0) { g.y = OY + 24; g.vy *= -0.25; }     // techo de la franja: los regalos del estallido no se cortan
       const gy = groundY(g.x) - 14;
       if (g.y >= gy) {
         g.y = gy;
-        if (g.vy > 160 && g.bounces < 3) { g.vy *= -0.38; g.vx *= 0.55; g.vr *= 0.5; g.bounces++; this.spawnPuffs(g.x, gy + 12, 3, 40); }
+        if (g.vy > 160 && g.bounces < 3) { g.vy *= g.ttl > 10 ? -0.5 : -0.38; g.vx *= 0.55; g.vr *= 0.5; g.bounces++; this.spawnPuffs(g.x, gy + 12, 3, 40); }
         else { g.vy = 0; g.vx = 0; g.vr = 0; g.rest = true; g.rot = Math.round(g.rot / (Math.PI / 2)) * 0.12; }
       }
     }
-    this.gifts = this.gifts.filter((g) => g.age < 8.4);
+    this.gifts = this.gifts.filter((g) => g.age < g.ttl);
     // polvo de nieve
     for (const p of this.puffs) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 30 * dt; p.vx *= 0.97; }
     this.puffs = this.puffs.filter((p) => p.age < p.life);
-    const moving = this.mode === 'run' || this.gifts.length > 0 || this.puffs.length > 0 || this.fade < 1 || this.hop > 0 || this.squash > 0;
+    const moving = this.mode === 'run' || this.queue.length > 0 || this.gifts.length > 0 || this.puffs.length > 0 || this.fade < 1 || this.hop > 0 || this.squash > 0;
     if (!moving && this.lastPaint >= 0) return;
     if (this.lastPaint < 0 || this.t - this.lastPaint >= 1 / 30) { this.lastPaint = this.t; this.paint(); }
   }
+
+  /** ¿Hay trineo? En la pestaña «Regalos en el árbol» solo se pinta el suelo. */
+  private convoy = true;
+  setConvoy(on: boolean): void {
+    if (on === this.convoy) return;
+    this.convoy = on; this.gifts = []; this.puffs = []; this.queue = []; this.box.on = false; this.dropped = 0; this.hop = this.squash = 0;
+    if (on) { this.mode = this.reduced ? 'pause' : 'wait'; this.wait = this.reduced ? 0 : 1.2; this.dir = 1; this.lead = this.reduced ? DW * 0.62 : -60; this.dist = 0; this.mt = 0; }
+    else { this.mode = 'pause'; this.wait = 1e9; }
+    this.lastPaint = -1; this.markAll();
+  }
+  /** Quita los regalos que rodaban por el suelo (al cambiar de pestaña o al volver al árbol). */
+  clearGifts(): void { this.gifts = []; this.puffs = []; this.queue = []; this.lastPaint = -1; this.markAll(); }
 
   private mt = 0;
   private frozen = false;
@@ -338,7 +379,7 @@ export class Scene {
     const lg = this.layer.getContext('2d') as CanvasRenderingContext2D;
     lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, DW, SH);
     lg.save(); lg.translate(0, -OY + rise);
-    if (this.mode === 'run' || this.reduced) this.drawConvoy(lg);
+    if (this.convoy && (this.mode === 'run' || this.reduced)) this.drawConvoy(lg);
     this.drawGifts(lg);
     lg.restore();
     if (this.minX < this.maxX) {   // solo la franja ocupada por el convoy y los regalos
@@ -464,7 +505,7 @@ export class Scene {
 
   private drawGifts(g: CanvasRenderingContext2D): void {
     for (const k of this.gifts) {
-      const a = k.age > 6.8 ? clamp(1 - (k.age - 6.8) / 1.5, 0, 1) : 1;
+      const a = k.age > k.ttl - 1.6 ? clamp(1 - (k.age - (k.ttl - 1.6)) / 1.5, 0, 1) : 1;
       g.save(); g.globalAlpha *= a; g.translate(k.x, k.y); g.rotate(k.rot); g.scale(1.18, 1.18);
       this.img(g, this.P.gifts[k.design] as PartSprite, 20, 26); g.restore();
       this.note(k.x - 50, k.x + 50);

@@ -93,6 +93,13 @@ export class DigitTree {
 
   constructor(private readonly o: DigitTreeOptions) {}
 
+  private hw: (y: number) => number = () => 0;
+  /** Semianchura del follaje (px de textura) a la altura `y`, medida como la usan los dígitos para ponerse sobre la superficie. */
+  halfWidthAt(y: number): number { return this.hw(y - 16); }
+  /** Eje del árbol (x de textura) y giro actual (rad): permiten colgar cosas que giran con él. */
+  get axisX(): number { return this.cx; }
+  get theta(): number { return this.yaw + this.spin; }
+
   /* ---------- Maquetación con Pretext ---------- */
   build(): void {
     const { digits, width, fontFamily } = this.o;
@@ -133,6 +140,7 @@ export class DigitTree {
     };
     const rowY = (i: number): number => top + i * LH;
     const hwAtY = (y: number): number => widthAt(clamp((y - top) / (bottom - top), 0, 1)) / 2;
+    this.hw = hwAtY;
 
     /* zonas que el follaje deja libres: guirnaldas, bolas y estrella */
     const holes: { x: number; y: number; r: number }[] = [];
