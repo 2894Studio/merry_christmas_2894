@@ -5,12 +5,11 @@ import { HangingDecor, DW } from './decor';
 import { Scene, SH, groundY } from './scene';
 import { glowCanvas } from './clasp';
 import { BackBust } from './bust';
-import { digitIcon } from './icons';
 
 /* Giro: experiencia a pantalla completa en la que el árbol gira 360° al arrastrar (ratón o dedo, con inercia).
    El árbol es un volumen (cara delantera y trasera); por detrás aparece el busto de 2894_ con el correo. La montaña de dígitos y el trineo
    son los de la experiencia (no giran). Logo, pestañas, nieve y guirnaldas fijos.
-   Giro C (`__HINTS__`): además enseña a pulsar el trineo (primer regalo automático, etiqueta que sigue al trineo y contador de regalos) y, al llegar a 10 regalos, el árbol se transforma en «Feliz Navidad 2026». */
+   Giro C (`__HINTS__`): además enseña a pulsar el trineo (primer regalo automático, etiqueta que sigue al trineo y contador de regalos) y, al llegar a 5 regalos, el árbol se transforma en «Feliz Navidad 2026». */
 
 declare const __HINTS__: boolean | undefined;
 const HINTS = typeof __HINTS__ !== 'undefined' && __HINTS__;
@@ -24,7 +23,7 @@ const TREE_TOP = 232, TREE_BASE = 1196;     // extremos del árbol (estrella y b
 const MIN_W = 1100;                         // ancho mínimo al que se muestran las guirnaldas (canvas de 2048)
 const TAU = Math.PI * 2;
 const OY = TH - SH;                         // modo plano: la franja de la montaña cubre y ∈ [OY, TH] de la página
-const GOAL = 10;                            // giro C: regalos que hacen falta para que el árbol se transforme en el mensaje
+const GOAL = 5;                             // giro C: regalos que hacen falta para que el árbol se transforme en el mensaje
 const AUTO_GIFT_MS = 7000;                  // giro C: espera antes de soltar el primer regalo solo
 const MAIL = 'hey@2894studio.com';
 
@@ -68,8 +67,8 @@ async function boot(): Promise<void> {
   if (HINTS) document.body.classList.add('hints');
   const bust = new BackBust(0, 0, 1000, 0.85);
   bust.init().catch(() => { /* sin busto */ });
-  const brand = $('#brand'), mail = $<HTMLAnchorElement>('#mail'), hint = $('#hint'), bustLink = $<HTMLAnchorElement>('#bustLink');
-  const tip = $('#sleighTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again'), endBox = $('#end'), cta = $('#cta');
+  const brand = $('#brand'), mail = $<HTMLAnchorElement>('#mail'), hint = $('#hint'), bustLink = $<HTMLAnchorElement>('#bustLink'), bustTip = $('#bustTip');
+  const tip = $('#sleighTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again'), endBox = $('#end');
   const worldCv = $<HTMLCanvasElement>('#worldCv');
   const wg = worldCv.getContext('2d') as CanvasRenderingContext2D;
 
@@ -117,7 +116,9 @@ async function boot(): Promise<void> {
   let rot = 0, rotV = 0;                          // giro del árbol (rad) y su velocidad
   let drag: { id: number; x0: number; y0: number; lx: number; lt: number; moved: boolean; hitSleigh: boolean } | null = null;
   let touched = false;
-  const ptr = { x: 0, y: 0, on: false };
+  const ptr = { x: 0, y: 0, on: false, mouse: false };
+  const FINE = matchMedia('(hover:hover) and (pointer:fine)').matches;   // como en la web: el brillo y la etiqueta del busto solo con ratón
+  let hoverK = 0, tipX = 0, tipY = 0;
   /* pistas (giro C) */
   let userGifts = 0, autoDone = false, tipSince = 0;
   let message = false, rotTarget = 0, againAt = 0;
@@ -134,7 +135,6 @@ async function boot(): Promise<void> {
     tree.restoreTree();
     userGifts = 0; countN.textContent = '0'; autoDone = true;
   };
-  cta.prepend(digitIcon('web', true)); again.prepend(digitIcon('tree', false));
   again.addEventListener('click', stopMessage);
   const bump = (): void => { countEl.classList.remove('bump'); void countEl.offsetWidth; countEl.classList.add('bump'); };
 
@@ -159,7 +159,7 @@ async function boot(): Promise<void> {
     return Math.abs(x - bx) < w && Math.abs(y - lay.bustCy) < lay.bustH * 0.5;
   };
   addEventListener('pointermove', (e) => {
-    ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true;
+    ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true; ptr.mouse = e.pointerType === 'mouse';
     if (drag && e.pointerId === drag.id) {
       const dxs = e.clientX - drag.lx, now = e.timeStamp;
       if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 7) { drag.moved = true; document.body.classList.add('grabbing'); tree.setPointer(null, null, 0); deco.setPointer(null, null); }
@@ -209,7 +209,17 @@ async function boot(): Promise<void> {
   /* ---------------- busto ---------------- */
   const drawBust = (g: CanvasRenderingContext2D, now: number): void => {
     const v = bustV();
-    bust.alphaMul = v;
+    // como en la web: el busto está sutil y al pasar el ratón se enciende; la etiqueta sigue al cursor
+    const hv = FINE && ptr.mouse && ptr.on && !(drag && drag.moved) && overBust(ptr.x, ptr.y);
+    hoverK += ((hv ? 1 : 0) - hoverK) * 0.12;
+    bust.alphaMul = v * (FINE ? 0.6 + 0.4 * hoverK : 1);
+    bustTip.style.opacity = String(hv ? 1 : 0);
+    if (hv) {
+      const w = bustTip.offsetWidth, x = ptr.x + 18 + w > lay.vw - 8 ? ptr.x - 18 - w : ptr.x + 18;
+      if (bustTip.dataset['on'] !== '1') { tipX = x; tipY = ptr.y + 18; bustTip.dataset['on'] = '1'; }
+      tipX += (x - tipX) * 0.2; tipY += (ptr.y + 18 - tipY) * 0.2;
+      bustTip.style.transform = `translate(${tipX}px,${tipY}px)`;
+    } else bustTip.dataset['on'] = '0';
     if (v < 0.01 || !bust.ready) return;
     bust.setTilt(ptr.on ? clamp((ptr.x - lay.cx) / (lay.vw / 2), -1, 1) : 0, ptr.on ? clamp((ptr.y - lay.vh / 2) / (lay.vh / 2), -1, 1) : 0);
     bust.update(now);

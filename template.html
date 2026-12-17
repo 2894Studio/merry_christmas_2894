@@ -41,18 +41,18 @@ body.flat #hint{bottom:calc(var(--ss) * 26 + 46px)}
 .hint{position:fixed;z-index:4;left:0;right:0;bottom:calc(var(--th) * .08);margin:0;text-align:center;pointer-events:none;transition:opacity .8s ease;
   font:500 clamp(11px,1.1vw,13px)/1 "DM Sans",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#fff;opacity:.62}
 .hint.off{opacity:0}
+.btip{display:none;position:fixed;z-index:9;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .3s ease;white-space:nowrap;font:500 14px/1 "DM Sans",system-ui,sans-serif;color:#0A3CFF;background:#F7F8FA;border-radius:999px;padding:9px 16px}
+@media (hover:hover) and (pointer:fine){.btip{display:block}}
 .tip,.count,.end{display:none}
 body.hints .end{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:10px;position:fixed;z-index:9;left:50%;bottom:calc(var(--ss) * 26 + 4px);transform:translate(-50%,8px);opacity:0;pointer-events:none;transition:opacity .8s ease,transform .8s ease}
 body.hints .end.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
 .end a,.end button{display:inline-flex;align-items:center;gap:9px;font:500 14px/1 "DM Sans",system-ui,sans-serif;border-radius:999px;cursor:pointer;touch-action:manipulation;text-decoration:none;white-space:nowrap;transition:background .2s ease,transform .2s ease}
-.end .cta{font-weight:700;font-size:16px;color:#0A3CFF;background:#F7F8FA;border:1px solid #fff;padding:7px 22px 7px 10px;box-shadow:0 8px 26px rgba(5,30,150,.45)}
+.end .cta{font-weight:700;font-size:16px;color:#0A3CFF;background:#F7F8FA;border:1px solid #fff;padding:14px 26px;box-shadow:0 8px 26px rgba(5,30,150,.45)}
 .end .cta:hover{background:#fff;transform:translateY(-1px)}
-.end .again{color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.4);padding:4px 16px 4px 8px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.end .again{color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.4);padding:11px 20px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .end .again:hover{background:rgba(255,255,255,.26)}
-.end .ico{position:static;width:34px;height:34px;flex:none;margin:-3px 0}
-.end .again .ico{width:28px;height:28px;margin:-2px 0}
 .end a:focus-visible,.end button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-@media (max-width:640px){body.hints .end{bottom:calc(var(--ss) * 26 + 50px);gap:6px}.end a,.end button{font-size:12px;gap:5px}.end .cta{font-size:12px;padding:4px 11px 4px 5px}.end .again{padding:3px 10px 3px 5px}.end .ico{width:24px;height:24px;margin:-2px 0}.end .again .ico{width:22px;height:22px}}
+@media (max-width:640px){body.hints .end{bottom:calc(var(--ss) * 26 + 50px);gap:6px}.end a,.end button{font-size:12px;gap:5px}.end .cta{font-size:12.5px;padding:11px 16px}.end .again{padding:9px 13px}}
 body.hints .tip{display:block;position:fixed;z-index:9;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .35s ease;text-align:center;
   background:rgba(247,248,250,.92);color:#0B0B0D;border-radius:12px;padding:8px 12px 7px;white-space:nowrap;box-shadow:0 6px 22px rgba(5,30,150,.35)}
 body.hints .tip.on{opacity:1;animation:tipfloat 1.4s ease-in-out infinite}
@@ -79,8 +79,9 @@ body.hints .count{display:block;position:fixed;z-index:8;right:clamp(18px,3.4vw,
 <div id="sceneBox" aria-hidden="true"></div>
 <div class="tip" id="sleighTip" aria-hidden="true"><b>Ahora hazlo tú</b><span>pulsa el trineo</span></div>
 <div class="end" id="end"><a class="cta" id="cta" href="https://www.2894.studio" target="_blank" rel="noopener"><span class="lb">Descubre nuestra nueva web</span></a><button class="again" id="again" type="button"><span class="lb">Volver al árbol</span></button></div>
-<div class="count" id="giftCount" aria-live="polite">Regalos <b id="giftN">0</b><i>/10</i></div>
+<div class="count" id="giftCount" aria-live="polite">Regalos <b id="giftN">0</b><i>/5</i></div>
 <a class="mail" id="mail" href="mailto:hey@2894studio.com" tabindex="-1">hey@2894studio.com</a>
+<div class="btip" id="bustTip" aria-hidden="true">¿Quieres saber qué hay al otro lado?</div>
 <a id="bustLink" href="https://www.2894.studio/busto" target="_blank" rel="noopener" hidden aria-hidden="true" tabindex="-1">2894.studio</a>
 <p class="hint" id="hint">Arrastra para girar la escena</p>
 <div id="decoBox" aria-hidden="true"></div>

@@ -4,8 +4,8 @@ Carta de Navidad interactiva de **2894_ Studio**: una sola página a pantalla co
 
 - Un árbol de Navidad hecho con los números 2894 que gira 360° al arrastrar (ratón o dedo, con inercia; también ← →). Por detrás aparece el busto de 2894_ con el correo de contacto.
 - Nieve, guirnaldas colgantes con físicas y, sobre la montaña de dígitos, el trineo con los renos: al pulsarlo suelta regalos.
-- Pistas: a los ~7 s, si nadie ha pulsado el trineo, suelta un primer regalo y aparece «Ahora hazlo tú»; el contador «Regalos 0/10» cuenta solo los toques reales.
-- Al llegar a **10 regalos** el árbol se deshace de arriba abajo y los mismos dígitos se recolocan formando «Feliz Navidad 2026». Aparecen dos botones con iconos de dígitos: **«Descubre nuestra nueva web»** (https://www.2894.studio, pestaña nueva) y **«Volver al árbol»** (restaura el árbol y reinicia el contador).
+- Pistas: a los ~7 s, si nadie ha pulsado el trineo, suelta un primer regalo y aparece «Ahora hazlo tú»; el contador «Regalos 0/5» cuenta solo los toques reales.
+- Al llegar a **5 regalos** el árbol se deshace de arriba abajo y los mismos dígitos se recolocan formando «Feliz Navidad 2026». Aparecen dos botones: **«Descubre nuestra nueva web»** (https://www.2894.studio, pestaña nueva) y **«Volver al árbol»** (restaura el árbol y reinicia el contador).
 
 ## Uso
 
@@ -19,7 +19,7 @@ Abre `index.html` en el navegador (ya incluido compilado).
 
 ## Estructura
 
-- `src/diorama.ts` orquesta la página; `digitTree.ts` (árbol volumétrico y transformación en mensaje), `scene.ts` (trineo, renos, montaña), `decor.ts` (guirnaldas), `snow.ts`, `bust.ts`, `icons.ts` (iconos de dígitos), `digits.ts`, `theme.ts`, `config.ts`.
+- `src/diorama.ts` orquesta la página; `digitTree.ts` (árbol volumétrico y transformación en mensaje), `scene.ts` (trineo, renos, montaña), `decor.ts` (guirnaldas), `snow.ts`, `bust.ts`, `digits.ts`, `theme.ts`, `config.ts`.
 - `template.html` + `build.mjs` — plantilla y empaquetado (esbuild) en un solo HTML. `assets/` contiene la cabeza del busto (`head.webp`, `head-depth.png`).
 - Depuración: añade `#debug` a la URL para exponer `window.__dio`.
 - Fuente: DM Sans se carga desde Google Fonts.
