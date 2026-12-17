@@ -24,12 +24,9 @@ canvas,.layer{position:fixed;display:block}
 #worldCv{z-index:1}
 #sceneBox{position:fixed;z-index:3;left:0;right:0;bottom:0;overflow:hidden;line-height:0;pointer-events:none}
 #sceneBox canvas{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:auto}
-body.flat .thanks{display:none}
-body.flat .mail{bottom:calc(var(--ss) * 20)}
-body.flat .hint{bottom:calc(var(--ss) * 26 + 46px)}
-@media (min-width:760px){body.flat .hint{left:clamp(18px,3.4vw,56px);right:auto;text-align:left;bottom:calc(var(--ss) * 26 + 6px)}}
+body.flat #hint{bottom:calc(var(--ss) * 26 + 46px)}
+@media (min-width:760px){#hint{left:clamp(18px,3.4vw,56px);right:auto;text-align:left;bottom:calc(var(--ss) * 26 + 6px)}}
 #treeCv{z-index:2;pointer-events:none}
-#frontCv{z-index:3}
 #decoBox{position:fixed;z-index:4;left:0;right:0;top:0;overflow:hidden;line-height:0;pointer-events:none}
 #decoBox canvas{position:absolute;top:0;left:50%;transform:translateX(-50%);height:auto}
 #snowFront{z-index:5}
@@ -50,6 +47,21 @@ body.flat .hint{bottom:calc(var(--ss) * 26 + 46px)}
 .hint{position:fixed;z-index:4;left:0;right:0;bottom:calc(var(--th) * .08);margin:0;text-align:center;pointer-events:none;transition:opacity .8s ease;
   font:500 clamp(11px,1.1vw,13px)/1 "DM Sans",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#fff;opacity:.62}
 .hint.off{opacity:0}
+.tip,.count{display:none}
+body.hints .tip{display:block;position:fixed;z-index:9;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .35s ease;text-align:center;
+  background:rgba(247,248,250,.92);color:#0B0B0D;border-radius:12px;padding:8px 12px 7px;white-space:nowrap;box-shadow:0 6px 22px rgba(5,30,150,.35)}
+body.hints .tip.on{opacity:1;animation:tipfloat 1.4s ease-in-out infinite}
+body.hints .tip::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:2px}
+.tip b{display:block;font:700 15px/1.15 "DM Sans",system-ui,sans-serif}
+.tip span{display:block;margin-top:2px;font:400 12px/1.1 "DM Sans",system-ui,sans-serif;opacity:.7}
+@keyframes tipfloat{50%{margin-top:-6px}}
+body.hints .count{display:block;position:fixed;z-index:8;right:clamp(18px,3.4vw,56px);bottom:calc(var(--ss) * 26 + 6px);pointer-events:none;
+  font:500 clamp(12px,1.2vw,14px)/1 "DM Sans",system-ui,sans-serif;letter-spacing:.04em;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.32);border-radius:999px;padding:8px 14px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.count b{font-weight:700;margin-left:.35em;display:inline-block;min-width:1ch;text-align:center}
+.count.bump b{animation:bump .45s ease}
+@keyframes bump{40%{transform:scale(1.6)}}
+@media (max-width:759px){body.hints .count{right:14px;bottom:calc(var(--ss) * 26 + 6px)}}
+@media (prefers-reduced-motion:reduce){body.hints .tip.on,.count.bump b{animation:none}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
 </head>
@@ -58,9 +70,9 @@ body.flat .hint{bottom:calc(var(--ss) * 26 + 46px)}
 <canvas id="snowBack" class="layer" aria-hidden="true"></canvas>
 <canvas id="worldCv" class="layer" aria-hidden="true"></canvas>
 <canvas id="treeCv" aria-label="Diorama de Navidad: un árbol hecho con los números 2894 sobre una isla de números, con Papá Noel y los renos dando vueltas. Arrastra para girarlo 360 grados; pulsa el trineo para que suelte un regalo." role="img"></canvas>
-<canvas id="frontCv" class="layer" aria-hidden="true"></canvas>
 <div id="sceneBox" aria-hidden="true"></div>
-<p class="thanks" id="thanks">Gracias por acompañarnos</p>
+<div class="tip" id="sleighTip" aria-hidden="true"><b>Ahora hazlo tú</b><span>pulsa el trineo</span></div>
+<div class="count" id="giftCount" aria-live="polite">Regalos <b id="giftN">0</b></div>
 <a class="mail" id="mail" href="mailto:hey@2894studio.com" tabindex="-1">hey@2894studio.com</a>
 <a id="bustLink" href="https://www.2894.studio/busto" target="_blank" rel="noopener" hidden aria-hidden="true" tabindex="-1">2894.studio</a>
 <p class="hint" id="hint">Arrastra para girar la escena</p>
@@ -68,7 +80,7 @@ body.flat .hint{bottom:calc(var(--ss) * 26 + 46px)}
 <canvas id="snowFront" class="layer" aria-hidden="true"></canvas>
 
 <div class="brand" id="brand" aria-hidden="true"><b>2894_</b><span>Navidad 2026</span></div>
-<nav class="tabs" id="tabs" aria-label="Versiones de la carta"><a href="index.html">Tarjeta 3D</a><a href="experiencia.html">Experiencia</a><a href="diorama-a.html">Giro A</a><a href="diorama-b.html">Giro B</a></nav>
+<nav class="tabs" id="tabs" aria-label="Versiones de la carta"><a href="index.html">Tarjeta 3D</a><a href="experiencia.html">Experiencia</a><a href="diorama-b.html">Giro B</a><a href="diorama-c.html">Giro C</a></nav>
 
 <script>/*__BUNDLE__*/</script>
 </body>
