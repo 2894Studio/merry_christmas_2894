@@ -43,6 +43,7 @@ const T_LEN = 38, SH_LEN = 44;           // muslo y caña (px de sprite)
 const T_ROOT = { x: 82, y: 66 }, T_SHOULDER = { x: 116, y: 80 }, T_HIP = { x: 50, y: 80 }, T_NECK = { x: 142, y: 24 };
 const T_TAIL = { x: 30, y: 57 };
 const HEAD_PIV = { x: 14, y: 32 }, ANT_PIV = { x: 20, y: 78 };
+const HALO_R = 3.6;                       // grosor (px) del contorno oscuro del convoy
 const SL_ROOT = { x: 96, y: 108 };
 const SACK_PIV = { x: 50, y: 104 };
 
@@ -79,14 +80,25 @@ function makeParts(): Parts {
     blob(g, 51, 38, 15, 8);
   }, FAR, 5.6, 8);
 
-  /* regalos: caja + lazo en otro tono; tres diseños */
-  const box = (g: CanvasRenderingContext2D): void => { g.beginPath(); g.roundRect(3, 14, 34, 24, 3); g.fill(); g.beginPath(); g.roundRect(1, 8, 38, 10, 3); g.fill(); };
-  const ribbon = (g: CanvasRenderingContext2D): void => { g.fillRect(17, 8, 7, 30); g.beginPath(); g.ellipse(14, 5, 7, 4.4, -0.5, 0, Math.PI * 2); g.ellipse(26, 5, 7, 4.4, 0.5, 0, Math.PI * 2); g.fill(); };
-  const stripes = (g: CanvasRenderingContext2D): void => { g.fillRect(2, 22, 36, 6); g.beginPath(); g.arc(20, 4, 6, 0, Math.PI * 2); g.fill(); };
+  /* regalos (40×40): cuerpo, tapa más ancha, cinta y lazo en tonos distintos; tres diseños */
+  const flat = (c: string, a = 1): Palette => ({ body: [c, a], lit: [c, a], shade: [c, a] });
+  const gBody = (g: CanvasRenderingContext2D): void => { g.beginPath(); g.roundRect(6, 22, 28, 16.5, 2); g.fill(); };
+  const gLid = (g: CanvasRenderingContext2D): void => { g.beginPath(); g.roundRect(3, 16, 34, 7.5, 2); g.fill(); };
+  const gBand = (g: CanvasRenderingContext2D): void => { g.fillRect(17, 16, 6, 22.5); };
+  const gBow = (g: CanvasRenderingContext2D): void => {      // lazo con dos lazadas huecas y dos colas
+    g.lineWidth = 3.4; g.beginPath(); g.ellipse(12.5, 9.5, 6.4, 4.6, -0.55, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.ellipse(27.5, 9.5, 6.4, 4.6, 0.55, 0, Math.PI * 2); g.stroke();
+    g.lineCap = 'round'; bar(g, 19, 13, 14, 19, 3); bar(g, 21, 13, 26, 19, 3); blob(g, 20, 12.5, 3.4, 3);
+  };
+  const gKnot = (g: CanvasRenderingContext2D): void => { blob(g, 20, 12.5, 2.6, 2.4); };
+  const gStripes = (g: CanvasRenderingContext2D): void => { g.save(); g.beginPath(); g.roundRect(6, 22, 28, 16.5, 2); g.clip(); g.lineWidth = 4; for (let x = -6; x < 44; x += 11) { g.beginPath(); g.moveTo(x, 40); g.lineTo(x + 20, 18); g.stroke(); } g.restore(); };
+  const gPom = (g: CanvasRenderingContext2D): void => { blob(g, 20, 9.5, 6.4, 5.6); blob(g, 13, 13, 3.6, 2.6, -0.5); blob(g, 27, 13, 3.6, 2.6, 0.5); };
+  const GST = { step: 3.3, glyph: 4.3 };
+  const gl = (draw: Draw, pal: Palette): PartSprite => digitPart(40, 40, draw, pal, GST.step, GST.glyph, DIG);
+  const MID: Palette = { body: [C.ink, 1], lit: [C.far, 1], shade: [C.hillShade, 1] };
   const gifts = [
-    compose(40, 40, [digitPart(40, 40, box, PAL.cobalt, 4, 5.8, DIG), digitPart(40, 40, ribbon, { body: [C.sky, 1], lit: [C.sky, 1], shade: [C.sky, 1] }, 4, 5.6, DIG)]),
-    compose(40, 40, [digitPart(40, 40, box, PAL.sky, 4, 5.8, DIG), digitPart(40, 40, ribbon, { body: [C.cobalt, 1], lit: [C.cobalt, 1], shade: [C.ink, 1] }, 4, 5.6, DIG)]),
-    compose(40, 40, [digitPart(40, 40, box, PAL.ink, 4, 5.8, DIG), digitPart(40, 40, stripes, { body: [C.sky, 1], lit: [C.sky, 1], shade: [C.sky, 1] }, 4, 5.6, DIG)])
+    compose(40, 40, [gl(gBody, MID), gl(gLid, PAL.cobalt), gl(gBand, flat(C.sky)), gl(gBow, flat(C.sky)), gl(gKnot, flat(C.far))]),
+    compose(40, 40, [gl(gBody, { body: [C.sky, 1], lit: [C.sky, 1], shade: [C.far, 1] }), gl(gLid, MID), gl(gBand, flat(C.hillShade)), gl(gBow, flat(C.far)), gl(gKnot, flat(C.sky))]),
+    compose(40, 40, [gl(gBody, { body: [C.far, 1], lit: [C.far, 1], shade: [C.hillShade, 1] }), gl(gStripes, flat(C.sky)), gl(gLid, MID), gl(gPom, flat(C.sky))])
   ];
   /* Papá Noel (90×130), por piezas para poder animarlo: cuerpo, cabeza (gorro, barba, cara), pompón, ojos y brazo de dos tramos con mano.
      Cada pieza que se mueve lleva un halo oscuro de dígitos para despegarla del saco y del respaldo. */
@@ -203,7 +215,10 @@ export class Scene {
   /** Regalos soltados desde que se abrió (para pruebas). */
   dropped = 0;
 
+  /** Capas auxiliares: el convoy se pinta aparte y se le añade un contorno oscuro (silueta desplazada) para que destaque sobre el árbol claro. */
+  private layer = document.createElement('canvas'); private sil = document.createElement('canvas');
   constructor() {
+    this.layer.width = this.sil.width = DW; this.layer.height = this.sil.height = SH;
     this.canvas = document.createElement('canvas'); this.canvas.width = DW; this.canvas.height = SH;
     this.g = this.canvas.getContext('2d') as CanvasRenderingContext2D;
     this.P = makeParts();
@@ -320,10 +335,25 @@ export class Scene {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, DW, SH);
     g.globalAlpha = this.fade; const rise = (1 - this.fade) * 40;
     this.minX = 1e9; this.maxX = -1e9;
-    g.save(); g.translate(0, -OY + rise);
-    if (this.mode === 'run' || this.reduced) this.drawConvoy(g);
-    this.drawGifts(g);
-    g.restore();
+    const lg = this.layer.getContext('2d') as CanvasRenderingContext2D;
+    lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, DW, SH);
+    lg.save(); lg.translate(0, -OY + rise);
+    if (this.mode === 'run' || this.reduced) this.drawConvoy(lg);
+    this.drawGifts(lg);
+    lg.restore();
+    if (this.minX < this.maxX) {   // solo la franja ocupada por el convoy y los regalos
+      const bx = Math.max(0, Math.floor(this.minX - 14)), bw = Math.min(DW, Math.ceil(this.maxX + 14)) - bx;
+      if (bw > 0) {
+        const sg = this.sil.getContext('2d') as CanvasRenderingContext2D;
+        sg.setTransform(1, 0, 0, 1, 0, 0); sg.globalCompositeOperation = 'source-over'; sg.clearRect(bx, 0, bw, SH);
+        sg.drawImage(this.layer, bx, 0, bw, SH, bx, 0, bw, SH); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#03156B'; sg.fillRect(bx, 0, bw, SH);
+        const prevA = g.globalAlpha; g.globalAlpha = prevA * 0.88;
+        for (const [r, n] of [[HALO_R, 12], [HALO_R * 0.55, 8], [HALO_R * 1.5, 16]] as const) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + r; g.drawImage(this.sil, bx, 0, bw, SH, bx + Math.cos(a) * r, Math.sin(a) * r, bw, SH); }
+        g.drawImage(this.sil, bx, 0, bw, SH, bx, 0, bw, SH);
+        g.globalAlpha = prevA;
+      }
+    }
+    g.drawImage(this.layer, 0, 0);
     g.drawImage(this.ground.front, 0, rise);
     g.save(); g.translate(0, -OY + rise); this.drawPuffs(g); g.restore();
     g.globalAlpha = 1;
@@ -435,9 +465,9 @@ export class Scene {
   private drawGifts(g: CanvasRenderingContext2D): void {
     for (const k of this.gifts) {
       const a = k.age > 6.8 ? clamp(1 - (k.age - 6.8) / 1.5, 0, 1) : 1;
-      g.save(); g.globalAlpha *= a; g.translate(k.x, k.y); g.rotate(k.rot); g.scale(0.92, 0.92);
-      this.img(g, this.P.gifts[k.design] as PartSprite, 20, 22); g.restore();
-      this.note(k.x - 40, k.x + 40);
+      g.save(); g.globalAlpha *= a; g.translate(k.x, k.y); g.rotate(k.rot); g.scale(1.18, 1.18);
+      this.img(g, this.P.gifts[k.design] as PartSprite, 20, 26); g.restore();
+      this.note(k.x - 50, k.x + 50);
     }
   }
 
@@ -459,5 +489,6 @@ export class Scene {
   debugPlace(lead: number, dir: number, phiDist = 0): void { this.frozen = true; this.fade = 1; this.mode = 'run'; this.lead = lead; this.dir = dir; this.dist = phiDist; this.mt = 5; this.wait = 99; this.lastPaint = -1; this.paintNow(); }
   paintNow(): void { this.paint(); }
   debugSanta(): string { const c = document.createElement('canvas'); c.width = 520; c.height = 520; const g = c.getContext('2d') as CanvasRenderingContext2D; g.fillStyle = '#0A3CFF'; g.fillRect(0, 0, 520, 520); g.save(); g.translate(220, 470); g.scale(3.6, 3.6); this.santaFigure(g, 0); g.restore(); return c.toDataURL('image/png'); }
+  debugGifts(): string { const c = document.createElement('canvas'); c.width = 3 * 200; c.height = 200; const g = c.getContext('2d') as CanvasRenderingContext2D; g.fillStyle = '#0A3CFF'; g.fillRect(0, 0, c.width, c.height); for (let i = 0; i < 3; i++) { g.save(); g.translate(30 + i * 200, 20); g.scale(4, 4); g.drawImage((this.P.gifts[i] as PartSprite).c, 0, 0, 40, 40); g.restore(); } return c.toDataURL('image/png'); }
   debugRelease(): void { this.frozen = false; }
 }
