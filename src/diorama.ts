@@ -68,7 +68,7 @@ async function boot(): Promise<void> {
   if (HINTS) document.body.classList.add('hints');
   const bust = new BackBust(0, 0, 1000, 0.85);
   bust.init().catch(() => { /* sin busto */ });
-  /* selector de estilo del trineo y los renos (rama de exploración): ?estilo=dibujo|realista|avatar */
+  /* selector de estilo del trineo y los renos (rama de exploración): ?estilo=dibujo|realista|avatar|modelo3d */
   const stylesNav = $('#styles');
   const pick = (id: StyleId): void => {
     scn.setStyle(id);

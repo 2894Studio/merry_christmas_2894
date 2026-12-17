@@ -3,6 +3,7 @@ import { C } from './theme';
 import { buildSprites, digitPart, PAL, PartSprite, Palette, sampleMask, TONES } from './digits';
 import { DW } from './decor';
 import { StyleId, Tag, rasterPart, SILHOUETTE } from './styles';
+import { Santa3D, S3 } from './santa3d';
 
 const { texH: TH, texW: TW } = PAGE;
 /** Franja inferior de la doble página donde vive el suelo. */
@@ -262,6 +263,9 @@ export class Scene {
   private readonly g: CanvasRenderingContext2D;
   private P: Parts;
   private style: StyleId = 'digitos';
+  /** Estilo de las piezas 2D: `modelo3d` reutiliza las de `avatar` y solo cambia a Papá Noel. */
+  private base: StyleId = 'digitos';
+  private santa3d?: Santa3D;
   private cache = new Map<StyleId, Parts>();
   private readonly ground: { front: HTMLCanvasElement };
   private readonly dig: HTMLCanvasElement[];
@@ -306,9 +310,13 @@ export class Scene {
   /** Cambia el estilo visual del convoy (las piezas se generan la primera vez y se guardan). */
   setStyle(s: StyleId): void {
     if (s === this.style) return;
-    this.style = s;
-    let p = this.cache.get(s); if (!p) { p = makeParts(s); this.cache.set(s, p); }
-    this.P = p; this.setScale(s === 'digitos' ? 1 : 2); this.lastPaint = -1; this.markAll(); this.paint();
+    this.style = s; this.base = s === 'modelo3d' ? 'avatar' : s;
+    let p = this.cache.get(this.base); if (!p) { p = makeParts(this.base); this.cache.set(this.base, p); }
+    if (s === 'modelo3d' && !this.santa3d) {
+      const s3 = this.santa3d = new Santa3D();
+      s3.load().then(() => { this.lastPaint = -1; this.markAll(); if (this.live) this.paint(); }).catch(() => { this.santa3d = undefined; });   // si no hay WebGL se queda el Papá Noel 2D
+    }
+    this.P = p; this.setScale(this.base === 'digitos' ? 1 : 2); this.lastPaint = -1; this.markAll(); this.paint();
   }
   getStyle(): StyleId { return this.style; }
 
@@ -407,7 +415,7 @@ export class Scene {
     this.puffs = this.puffs.filter((p) => p.age < p.life);
     const moving = this.mode === 'run' || this.queue.length > 0 || this.gifts.length > 0 || this.puffs.length > 0 || this.fade < 1 || this.hop > 0 || this.squash > 0;
     if (!moving && this.lastPaint >= 0) return;
-    if (this.lastPaint < 0 || this.style !== 'digitos' || this.t - this.lastPaint >= 1 / 30) { this.lastPaint = this.t; this.paint(); }
+    if (this.lastPaint < 0 || this.base !== 'digitos' || this.t - this.lastPaint >= 1 / 30) { this.lastPaint = this.t; this.paint(); }
   }
 
   private mt = 0;
@@ -444,6 +452,13 @@ export class Scene {
     g.restore();
   }
 
+  /** Papá Noel del modelo 3D (origen en la línea del cinturón; cuerpo cortado ahí: el resto queda dentro del trineo). */
+  private santa3dFigure(g: CanvasRenderingContext2D): void {
+    const s3 = this.santa3d as Santa3D, K = S3.k;
+    s3.render(this.reduced ? S3.still : this.t);
+    g.drawImage(s3.canvas, S3.x0 * K + S3.ox, -(S3.y1 - S3.cut) * K + S3.oy, (S3.x1 - S3.x0) * K, (S3.y1 - S3.y0) * K);
+  }
+
   private paint(): void {
     const g = this.g;
     const sc = this.sc;
@@ -461,14 +476,14 @@ export class Scene {
       if (bw > 0) {
         const sg = this.sil.getContext('2d') as CanvasRenderingContext2D;
         sg.setTransform(1, 0, 0, 1, 0, 0); sg.globalCompositeOperation = 'source-over'; sg.clearRect(bx * sc, 0, bw * sc, SH * sc);
-        sg.drawImage(this.layer, bx * sc, 0, bw * sc, SH * sc, bx * sc, 0, bw * sc, SH * sc); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = SILHOUETTE[this.style][1]; sg.fillRect(bx * sc, 0, bw * sc, SH * sc);
-        const prevA = g.globalAlpha; g.globalAlpha = prevA * SILHOUETTE[this.style][0];
-        if (SILHOUETTE[this.style][0] > 0) for (const [r, n] of (this.style === 'digitos' ? [[HALO_R, 12], [HALO_R * 0.55, 8], [HALO_R * 1.5, 16]] : [[HALO_R, 10]]) as ReadonlyArray<readonly [number, number]>) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + r; g.drawImage(this.sil, bx * sc, 0, bw * sc, SH * sc, bx + Math.cos(a) * r, Math.sin(a) * r, bw, SH); }
-        if (SILHOUETTE[this.style][0] > 0) g.drawImage(this.sil, bx * sc, 0, bw * sc, SH * sc, bx, 0, bw, SH);
+        sg.drawImage(this.layer, bx * sc, 0, bw * sc, SH * sc, bx * sc, 0, bw * sc, SH * sc); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = SILHOUETTE[this.base][1]; sg.fillRect(bx * sc, 0, bw * sc, SH * sc);
+        const prevA = g.globalAlpha; g.globalAlpha = prevA * SILHOUETTE[this.base][0];
+        if (SILHOUETTE[this.base][0] > 0) for (const [r, n] of (this.base === 'digitos' ? [[HALO_R, 12], [HALO_R * 0.55, 8], [HALO_R * 1.5, 16]] : [[HALO_R, 10]]) as ReadonlyArray<readonly [number, number]>) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + r; g.drawImage(this.sil, bx * sc, 0, bw * sc, SH * sc, bx + Math.cos(a) * r, Math.sin(a) * r, bw, SH); }
+        if (SILHOUETTE[this.base][0] > 0) g.drawImage(this.sil, bx * sc, 0, bw * sc, SH * sc, bx, 0, bw, SH);
         g.globalAlpha = prevA;
       }
     }
-    if (this.style !== 'digitos') this.drawShadows(g, rise);
+    if (this.base !== 'digitos') this.drawShadows(g, rise);
     g.drawImage(this.layer, 0, 0, DW, SH);
     g.drawImage(this.ground.front, 0, rise);
     g.save(); g.translate(0, -OY + rise); this.drawPuffs(g); g.restore();
@@ -493,7 +508,7 @@ export class Scene {
     const d = this.dir;
     const phi = (this.dist / STRIDE) * Math.PI * 2;
     const offs = [0, -310, -750];
-    const nat = this.style !== 'digitos', run = this.mode === 'run' && !this.reduced;
+    const nat = this.base !== 'digitos', run = this.mode === 'run' && !this.reduced;
     const xs = offs.map((o, i) => this.lead + d * o + (nat && run ? d * 2.6 * Math.sin(2 * (phi + (i === 1 ? 0.27 * Math.PI * 2 : 0)) + 0.5) : 0));   // la manada avanza a tirones suaves, como en un galope real
     if (this.reduced) { this.box.on = false; }
     // arneses (bajo los renos)
@@ -517,7 +532,7 @@ export class Scene {
     this.img(g, this.P.sack, SACK_PIV.x, SACK_PIV.y);
     g.restore();
     // Papá Noel sentado delante del saco, saludando
-    g.save(); g.translate(40, -14); g.scale(1.12, 1.12); if (nat && run) g.rotate(0.035 * Math.sin(phi * 2 + 0.2) - 0.02); this.santaFigure(g, bounce); g.restore();
+    g.save(); g.translate(40, -14); g.scale(1.12, 1.12); if (nat && run) g.rotate(0.035 * Math.sin(phi * 2 + 0.2) - 0.02); this.style === 'modelo3d' && this.santa3d?.ready ? this.santa3dFigure(g) : this.santaFigure(g, bounce); g.restore();
     g.restore();
     // cajón de pulsación (doble página)
     const hw = 100 * SS;
@@ -533,9 +548,9 @@ export class Scene {
   }
 
   private line(g: CanvasRenderingContext2D, a: { x: number; y: number }, b: { x: number; y: number }, sag = 12): void {
-    if (this.style !== 'digitos') {
+    if (this.base !== 'digitos') {
       const cfg: Record<string, [string, number]> = { dibujo: ['#03156B', 2.2], realista: ['#2A1A10', 1.6], avatar: ['#3A2218', 1.8] };
-      const [col, lw] = cfg[this.style] as [string, number];
+      const [col, lw] = cfg[this.base] as [string, number];
       g.save(); g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round'; g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 + sag, b.x, b.y); g.stroke(); g.restore();
       return;
     }
@@ -550,7 +565,7 @@ export class Scene {
   /** Un reno completo con la fase de galope (ciclos = phi/2π + desfase). */
   private reindeer(g: CanvasRenderingContext2D, x: number, phi: number, off: number): void {
     const d = this.dir, P = this.P, pr = phi + off * Math.PI * 2;
-    const nat = this.style !== 'digitos' && !this.reduced;
+    const nat = this.base !== 'digitos' && !this.reduced;
     const pitch = slopeAt(x) + (nat ? 0.05 * Math.sin(2 * pr + 0.8) + 0.012 * Math.sin(4 * pr + 0.3) : 0.035 * Math.sin(2 * pr + 0.8));
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     // pose de las patas
@@ -593,7 +608,7 @@ export class Scene {
     g.save(); g.translate(0, 0); g.rotate(-0.03 * Math.sin(2 * pr + 2));
     this.img(g, P.antlers, ANT_PIV.x + 6, ANT_PIV.y - 6); g.restore();
     if (nat) g.rotate(-0.05 * Math.sin(2 * pr + 1.5));            // la cabeza llega con un pequeño retardo sobre el cuello
-    { const hp = this.style === 'avatar' ? HEAD_PIV_AV : HEAD_PIV; this.img(g, P.head, hp.x, hp.y); } g.restore();
+    { const hp = this.base === 'avatar' ? HEAD_PIV_AV : HEAD_PIV; this.img(g, P.head, hp.x, hp.y); } g.restore();
     for (const l of legs) if (!l.L.far) leg(l);
     g.restore();
     this.note(x - 240, x + 240);
@@ -612,8 +627,8 @@ export class Scene {
     for (const p of this.puffs) {
       const u = p.age / p.life, sz = 11 * (1 - u * 0.5);
       g.globalAlpha = this.fade * (1 - u) * 0.9;
-      if (this.style !== 'digitos') {
-        const rr = sz * 0.75, gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, rr); gr.addColorStop(0, this.style === 'dibujo' ? '#fff' : 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      if (this.base !== 'digitos') {
+        const rr = sz * 0.75, gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, rr); gr.addColorStop(0, this.base === 'dibujo' ? '#fff' : 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
         g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, rr, 0, Math.PI * 2); g.fill(); this.note(p.x - 8, p.x + 8); continue;
       }
       g.drawImage(this.dig[p.ch * TONES.length + 1] as HTMLCanvasElement, p.x - sz / 2, p.y - sz / 2, sz, sz);

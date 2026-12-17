@@ -1,9 +1,9 @@
 import type { PartSprite } from './digits';
 
 /** Estilos visuales del trineo y los renos (rama de exploración). `digitos` es el de la versión publicada. */
-export type StyleId = 'digitos' | 'dibujo' | 'realista' | 'avatar';
+export type StyleId = 'digitos' | 'dibujo' | 'realista' | 'avatar' | 'modelo3d';
 export const STYLES: Array<{ id: StyleId; label: string }> = [
-  { id: 'digitos', label: 'Dígitos' }, { id: 'dibujo', label: 'Dibujo' }, { id: 'realista', label: 'Realista' }, { id: 'avatar', label: 'Avatar 3D' }
+  { id: 'digitos', label: 'Dígitos' }, { id: 'dibujo', label: 'Dibujo' }, { id: 'realista', label: 'Realista' }, { id: 'avatar', label: 'Avatar 3D' }, { id: 'modelo3d', label: 'Modelo 3D' }
 ];
 
 /** Materiales: cada pieza del convoy se rasteriza según su material y el estilo activo. */
@@ -52,7 +52,7 @@ const MATS: Record<Tag, Mat> = {
 
 /** Resplandor oscuro tras el convoy para despegarlo del árbol: [opacidad, color]. */
 export const SILHOUETTE: Record<StyleId, [number, string]> = {
-  digitos: [0.88, '#03156B'], dibujo: [0, '#03156B'], realista: [0.34, '#03156B'], avatar: [0.3, '#03156B']
+  digitos: [0.88, '#03156B'], dibujo: [0, '#03156B'], realista: [0.34, '#03156B'], avatar: [0.3, '#03156B'], modelo3d: [0.3, '#03156B']
 };
 
 /* ───────────────────────── utilidades de píxel ───────────────────────── */
