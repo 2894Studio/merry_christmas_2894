@@ -9,11 +9,12 @@ import glb from '../assets/santa.glb';
 export const S3 = {
   ppu: 300,                       // px de render por unidad del modelo
   x0: -0.95, x1: 0.95,            // ventana de render (unidades del modelo)
-  y0: 0.42, y1: 2.5,
-  cut: 0.55,                      // altura (unidades) a la que se corta el cuerpo: el resto queda dentro del trineo
+  y0: 0.3, y1: 2.5,
+  cut: 0.55,                      // altura (unidades) a la que se corta el cuerpo (queda oculto tras el casco del trineo)
   yaw: 0.5,                       // giro hacia la derecha (rad): mira algo en el sentido de la marcha
   k: 70,                          // unidades locales del trineo por unidad del modelo
-  ox: -14, oy: 10,                  // desplazamiento en el trineo
+  ox: 0, oy: 0,
+  px: 8, py: -35,                 // posición del cinturón en coordenadas locales del trineo (dentro del casco)
   still: 1.9                      // instante del saludo que se muestra con movimiento reducido
 };
 

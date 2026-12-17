@@ -522,6 +522,10 @@ export class Scene {
     const sy = gy(sx) - 4 * S + bounce;
     const SS = S * 1.25;
     g.save(); g.translate(sx, sy); g.rotate(sp + (nat && run ? 0.026 * Math.sin(phi * 2 + 1.9) + 0.012 * Math.sin(phi + 0.3) : 0)); g.scale(d * SS, SS);
+    const s3 = this.style === 'modelo3d' && !!this.santa3d?.ready;
+    if (s3) {   // Papá Noel 3D va detrás de la pared del trineo: el casco le tapa de la cintura para abajo y queda sentado dentro
+      g.save(); g.translate(S3.px, S3.py); g.scale(1.12, 1.12); if (nat && run) g.rotate(0.035 * Math.sin(phi * 2 + 0.2) - 0.02); this.santa3dFigure(g); g.restore();
+    }
     this.img(g, this.P.sleigh, SL_ROOT.x, SL_ROOT.y);
     // saco con tres regalos asomando
     const sq = 1 - 0.2 * Math.sin(Math.min(1, this.squash) * Math.PI) * (this.squash > 0 ? 1 : 0) + (nat && run ? 0.03 * Math.sin(phi * 2 + 2.4) : 0);
@@ -532,7 +536,8 @@ export class Scene {
     this.img(g, this.P.sack, SACK_PIV.x, SACK_PIV.y);
     g.restore();
     // Papá Noel sentado delante del saco, saludando
-    g.save(); g.translate(40, -14); g.scale(1.12, 1.12); if (nat && run) g.rotate(0.035 * Math.sin(phi * 2 + 0.2) - 0.02); this.style === 'modelo3d' && this.santa3d?.ready ? this.santa3dFigure(g) : this.santaFigure(g, bounce); g.restore();
+    g.save(); g.translate(40, -14); g.scale(1.12, 1.12); if (nat && run) g.rotate(0.035 * Math.sin(phi * 2 + 0.2) - 0.02); if (!s3) this.santaFigure(g, bounce);
+    g.restore();
     g.restore();
     // cajón de pulsación (doble página)
     const hw = 100 * SS;
