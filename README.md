@@ -29,3 +29,17 @@ Abre `index.html` en el navegador (ya incluido compilado).
 - `main`: solo esta versión (Giro C con botones web + volver).
 - `giro-c-web`: la misma versión, con la pestaña de la tarjeta 3D (sin recortar).
 - `exploraciones`: archivo completo de las exploraciones (tarjeta 3D, Experiencia, Giro B, Giro C).
+
+## Rama `exploracion-trineo`
+
+Exploración de estilos visuales para el trineo y los renos (el árbol, el suelo y el juego no cambian). Selector arriba a la derecha (abajo del logo en móvil) o `?estilo=`:
+
+| `?estilo=` | Idea |
+|---|---|
+| `digitos` (por defecto) | El estilo actual de la web: todo hecho con 2894. |
+| `dibujo` | Ilustración plana con contorno marino, sombras en tres tonos y trama. |
+| `realista` | Volumen con luz y textura (pelo, tela de saco, laca del trineo) y colores naturales. |
+| `foto` | Efecto fotográfico en código: dúo-tono cobalt, grano de película animado, bloom, haces de luz y reno de cabeza fuera de foco. |
+| `cristal` | Siluetas de vidrio esmerilado con bordes brillantes y reflejos. |
+
+`src/styles.ts` rasteriza las mismas formas con cada estilo (mapa de alturas → normales → luz) y define los materiales; `makeParts(style)` en `src/scene.ts` genera las piezas la primera vez que se elige un estilo.

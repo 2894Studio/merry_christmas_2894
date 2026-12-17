@@ -2,6 +2,7 @@ import { CONFIG, FONT_FAMILY, PAGE } from './config';
 import { Snow } from './snow';
 import { DigitTree } from './digitTree';
 import { HangingDecor, DW } from './decor';
+import { STYLES, StyleId } from './styles';
 import { Scene, SH, groundY } from './scene';
 import { glowCanvas } from './clasp';
 import { BackBust } from './bust';
@@ -67,6 +68,16 @@ async function boot(): Promise<void> {
   if (HINTS) document.body.classList.add('hints');
   const bust = new BackBust(0, 0, 1000, 0.85);
   bust.init().catch(() => { /* sin busto */ });
+  /* selector de estilo del trineo y los renos (rama de exploración): ?estilo=dibujo|realista|foto|cristal */
+  const stylesNav = $('#styles');
+  const pick = (id: StyleId): void => {
+    scn.setStyle(id);
+    stylesNav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+    const u = new URL(location.href); if (id === 'digitos') u.searchParams.delete('estilo'); else u.searchParams.set('estilo', id);
+    history.replaceState(null, '', u);
+  };
+  for (const s of STYLES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = s.label; b.dataset.id = s.id; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => pick(s.id)); stylesNav.appendChild(b); }
+  { const q = new URLSearchParams(location.search).get('estilo') as StyleId | null; pick(q && STYLES.some((s) => s.id === q) ? q : 'digitos'); }
   const brand = $('#brand'), mail = $<HTMLAnchorElement>('#mail'), hint = $('#hint'), bustLink = $<HTMLAnchorElement>('#bustLink'), bustTip = $('#bustTip');
   const tip = $('#sleighTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again'), endBox = $('#end');
   const worldCv = $<HTMLCanvasElement>('#worldCv');
@@ -104,7 +115,7 @@ async function boot(): Promise<void> {
     const cap = clamp((starY - 6) / ss, 70, 262);
     deco.limit(cap, cap);
     const off = (vw - lay.wd) / 2, pad = 34;
-    zones = [brand].map((el) => el.getBoundingClientRect());
+    zones = [brand, stylesNav].map((el) => el.getBoundingClientRect());
     const hit = (ax: number): boolean => { const x = off + ax * ss; return zones.some((r) => x > r.left - pad && x < r.right + pad); };
     const key = zones.map((r) => `${Math.round(r.left)}-${Math.round(r.right)}`).join('|') + `@${Math.round(lay.wd)}`;
     if (key !== skipKey) { skipKey = key; if (deco.skipWhere(hit) && live) deco.show(RM); }
