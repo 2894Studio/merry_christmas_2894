@@ -1,6 +1,6 @@
 import { CONFIG, PAGE } from './config';
 import { C } from './theme';
-import { PAL, Palette, sampleMask } from './digits';
+import { buildSprites, digitPart, PAL, PartSprite, Palette, sampleMask, TONES } from './digits';
 import { DW } from './decor';
 
 const { texH: TH, texW: TW } = PAGE;
@@ -8,9 +8,145 @@ const { texH: TH, texW: TW } = PAGE;
 export const SH = 430;
 const OY = TH - SH;                       // la franja cubre y ∈ [OY, TH] de la página
 const DIG = Array.from(CONFIG.digits);
+const S = 1.65;                           // escala del convoy
+const rand = (a: number, b: number): number => a + Math.random() * (b - a);
+const clamp = (x: number, a: number, b: number): number => Math.min(b, Math.max(a, x));
 
 /** Suelo (y de página) en x de doble página. */
 export const groundY = (x: number): number => 1272 + 17 * Math.sin(0.0046 * x + 0.8) + 8 * Math.sin(0.0125 * x + 2);
+const slopeAt = (x: number): number => Math.atan2(groundY(x + 14) - groundY(x - 14), 28);
+
+const FAR: Palette = { body: [C.far, 1], lit: [C.far, 0.7], shade: [C.hillShade, 0.9] };
+
+/* ───────────────────────── piezas dibujadas con dígitos ───────────────────────── */
+type Draw = (g: CanvasRenderingContext2D) => void;
+const blob = (g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, rot = 0): void => { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); g.fill(); };
+const bar = (g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, w: number): void => { g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+const part = (w: number, h: number, draw: Draw, pal: Palette, step = 6.2, glyph = 8.6): PartSprite => digitPart(w, h, draw, pal, step, glyph, DIG);
+
+/** Composición de varias piezas del mismo tamaño en un solo sprite. */
+function compose(w: number, h: number, layers: PartSprite[]): PartSprite {
+  const c = document.createElement('canvas'); c.width = Math.ceil(w * 2); c.height = Math.ceil(h * 2);
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  for (const l of layers) g.drawImage(l.c, 0, 0, w * 2, h * 2);
+  return { c, w, h };
+}
+
+interface Parts {
+  torso: PartSprite; tail: PartSprite; head: PartSprite; antlers: PartSprite;
+  thigh: PartSprite; shin: PartSprite; thighFar: PartSprite; shinFar: PartSprite;
+  sleigh: PartSprite; sack: PartSprite; gifts: PartSprite[]; santa: PartSprite; santaHead: PartSprite; pompom: PartSprite; eyesOpen: PartSprite; eyesShut: PartSprite; upper: PartSprite; fore: PartSprite; hand: PartSprite; halo: Record<'head' | 'upper' | 'fore' | 'hand', PartSprite>;
+}
+
+const T_LEN = 38, SH_LEN = 44;           // muslo y caña (px de sprite)
+/* anclas dentro del sprite del torso */
+const T_ROOT = { x: 82, y: 66 }, T_SHOULDER = { x: 116, y: 80 }, T_HIP = { x: 50, y: 80 }, T_NECK = { x: 142, y: 24 };
+const T_TAIL = { x: 30, y: 57 };
+const HEAD_PIV = { x: 14, y: 32 }, ANT_PIV = { x: 20, y: 78 };
+const HALO_R = 3.6;                       // grosor (px) del contorno oscuro del convoy
+const SL_ROOT = { x: 96, y: 108 };
+const SACK_PIV = { x: 50, y: 104 };
+
+function makeParts(): Parts {
+  const torso = part(180, 130, (g) => {
+    blob(g, 82, 66, 54, 25); blob(g, 112, 68, 26, 27); blob(g, 50, 64, 26, 25);
+    g.lineCap = 'round'; bar(g, 118, 58, 142, 26, 24);
+  }, PAL.cobalt);
+  // rabo: pequeño penacho que sale hacia atrás y arriba (pivote en la grupa, abajo a la derecha del sprite) con la punta clara
+  const tailD: Draw = (g) => { g.beginPath(); g.moveTo(46, 50); g.bezierCurveTo(32, 54, 16, 44, 9, 22); g.bezierCurveTo(20, 28, 32, 32, 50, 36); g.closePath(); g.fill(); blob(g, 13, 18, 9, 13, 0.55); };
+  const tailTip: Draw = (g) => { blob(g, 11, 15, 7.2, 10.5, 0.55); };
+  const tail = compose(60, 60, [digitPart(60, 60, tailD, PAL.cobalt, 4.4, 6.2, DIG), digitPart(60, 60, tailTip, { body: [C.sky, 1], lit: [C.sky, 1], shade: [C.sky, 0.8] }, 3.6, 5.2, DIG)]);
+  const head = part(84, 66, (g) => { blob(g, 32, 30, 19, 14, 0.3); blob(g, 56, 40, 17, 10, 0.28); blob(g, 22, 12, 5.5, 12, -0.5); }, PAL.cobalt);
+  const ant = (g: CanvasRenderingContext2D, ox: number, oy: number): void => {
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 6.5; g.beginPath();
+    g.moveTo(ANT_PIV.x + ox, ANT_PIV.y + oy); g.bezierCurveTo(8 + ox, 56 + oy, 6 + ox, 34 + oy, 26 + ox, 8 + oy); g.stroke();
+    for (const [x0, y0, x1, y1] of [[13, 58, -2, 48], [14, 42, 34, 34], [20, 22, 38, 14], [24, 14, 14, 0]] as const) bar(g, x0 + ox, y0 + oy, x1 + ox, y1 + oy, 5.5);
+  };
+  const antlers = part(70, 86, (g) => { ant(g, 8, 4); }, PAL.cobalt, 5.6, 7.8);
+  const thighPath = (g: CanvasRenderingContext2D): void => { g.beginPath(); g.moveTo(3, 3); g.quadraticCurveTo(15, -4, 27, 3); g.lineTo(23, 26); g.quadraticCurveTo(21, 36, 19, 40); g.lineTo(10, 40); g.quadraticCurveTo(7, 30, 4, 18); g.closePath(); g.fill(); };
+  const shinPath = (g: CanvasRenderingContext2D): void => { g.beginPath(); g.moveTo(3, 0); g.lineTo(15, 0); g.lineTo(14, 34); g.lineTo(17, 44); g.quadraticCurveTo(9, 52, 0, 44); g.lineTo(4, 34); g.closePath(); g.fill(); };
+  const thigh = part(30, 44, thighPath, PAL.cobalt), shin = part(20, 54, shinPath, PAL.cobalt);
+  const thighFar = part(30, 44, thighPath, FAR), shinFar = part(20, 54, shinPath, FAR);
+
+  const sleigh = part(196, 126, (g) => {
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.lineWidth = 7; g.beginPath(); g.moveTo(10, 112); g.lineTo(144, 112); g.bezierCurveTo(168, 112, 182, 98, 178, 78); g.bezierCurveTo(176, 66, 164, 66, 164, 74); g.stroke();
+    bar(g, 42, 112, 42, 86, 6); bar(g, 116, 112, 116, 86, 6);
+    g.beginPath(); g.moveTo(16, 38); g.quadraticCurveTo(14, 78, 44, 88); g.lineTo(128, 88); g.quadraticCurveTo(152, 84, 166, 58); g.quadraticCurveTo(170, 44, 160, 30); g.quadraticCurveTo(142, 52, 118, 48); g.quadraticCurveTo(62, 40, 16, 38); g.closePath(); g.fill();
+    g.lineWidth = 7; g.beginPath(); g.arc(18, 34, 9, 0, Math.PI * 2); g.stroke();
+  }, PAL.cobalt, 5.8, 8);
+  const sack = part(100, 112, (g) => {
+    g.beginPath(); g.moveTo(14, 106); g.quadraticCurveTo(0, 74, 22, 56); g.quadraticCurveTo(26, 40, 40, 38); g.lineTo(62, 38); g.quadraticCurveTo(76, 40, 80, 56); g.quadraticCurveTo(100, 74, 86, 106); g.closePath(); g.fill();
+    blob(g, 51, 38, 15, 8);
+  }, FAR, 5.6, 8);
+
+  /* regalos (40×40): cuerpo, tapa más ancha, cinta y lazo en tonos distintos; tres diseños */
+  const flat = (c: string, a = 1): Palette => ({ body: [c, a], lit: [c, a], shade: [c, a] });
+  const gBody = (g: CanvasRenderingContext2D): void => { g.beginPath(); g.roundRect(6, 22, 28, 16.5, 2); g.fill(); };
+  const gLid = (g: CanvasRenderingContext2D): void => { g.beginPath(); g.roundRect(3, 16, 34, 7.5, 2); g.fill(); };
+  const gBand = (g: CanvasRenderingContext2D): void => { g.fillRect(17, 16, 6, 22.5); };
+  const gBow = (g: CanvasRenderingContext2D): void => {      // lazo con dos lazadas huecas y dos colas
+    g.lineWidth = 3.4; g.beginPath(); g.ellipse(12.5, 9.5, 6.4, 4.6, -0.55, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.ellipse(27.5, 9.5, 6.4, 4.6, 0.55, 0, Math.PI * 2); g.stroke();
+    g.lineCap = 'round'; bar(g, 19, 13, 14, 19, 3); bar(g, 21, 13, 26, 19, 3); blob(g, 20, 12.5, 3.4, 3);
+  };
+  const gKnot = (g: CanvasRenderingContext2D): void => { blob(g, 20, 12.5, 2.6, 2.4); };
+  const gStripes = (g: CanvasRenderingContext2D): void => { g.save(); g.beginPath(); g.roundRect(6, 22, 28, 16.5, 2); g.clip(); g.lineWidth = 4; for (let x = -6; x < 44; x += 11) { g.beginPath(); g.moveTo(x, 40); g.lineTo(x + 20, 18); g.stroke(); } g.restore(); };
+  const gPom = (g: CanvasRenderingContext2D): void => { blob(g, 20, 9.5, 6.4, 5.6); blob(g, 13, 13, 3.6, 2.6, -0.5); blob(g, 27, 13, 3.6, 2.6, 0.5); };
+  const GST = { step: 3.3, glyph: 4.3 };
+  const gl = (draw: Draw, pal: Palette): PartSprite => digitPart(40, 40, draw, pal, GST.step, GST.glyph, DIG);
+  const MID: Palette = { body: [C.ink, 1], lit: [C.far, 1], shade: [C.hillShade, 1] };
+  const gifts = [
+    compose(40, 40, [gl(gBody, MID), gl(gLid, PAL.cobalt), gl(gBand, flat(C.sky)), gl(gBow, flat(C.sky)), gl(gKnot, flat(C.far))]),
+    compose(40, 40, [gl(gBody, { body: [C.sky, 1], lit: [C.sky, 1], shade: [C.far, 1] }), gl(gLid, MID), gl(gBand, flat(C.hillShade)), gl(gBow, flat(C.far)), gl(gKnot, flat(C.sky))]),
+    compose(40, 40, [gl(gBody, { body: [C.far, 1], lit: [C.far, 1], shade: [C.hillShade, 1] }), gl(gStripes, flat(C.sky)), gl(gLid, MID), gl(gPom, flat(C.sky))])
+  ];
+  /* Papá Noel (90×130), por piezas para poder animarlo: cuerpo, cabeza (gorro, barba, cara), pompón, ojos y brazo de dos tramos con mano.
+     Cada pieza que se mueve lleva un halo oscuro de dígitos para despegarla del saco y del respaldo. */
+  const SW = 90, SHT = 130;
+  const coat = (g: CanvasRenderingContext2D): void => { g.beginPath(); g.moveTo(22, 130); g.quadraticCurveTo(20, 80, 32, 72); g.lineTo(58, 72); g.quadraticCurveTo(70, 80, 68, 130); g.closePath(); g.fill(); };
+  const hat = (g: CanvasRenderingContext2D): void => { g.beginPath(); g.moveTo(27, 40); g.lineTo(63, 40); g.quadraticCurveTo(60, 16, 48, 4); g.quadraticCurveTo(68, 0, 80, 26); g.quadraticCurveTo(62, 14, 52, 20); g.closePath(); g.fill(); };
+  const trim = (g: CanvasRenderingContext2D): void => {
+    g.beginPath(); g.roundRect(22, 36, 46, 12, 6); g.fill();                       // ribete del gorro
+    g.beginPath(); g.moveTo(25, 58); g.quadraticCurveTo(17, 98, 45, 98); g.quadraticCurveTo(73, 98, 65, 58); g.quadraticCurveTo(45, 76, 25, 58); g.fill(); // barba
+    blob(g, 36, 61, 10, 5.5, 0.35); blob(g, 54, 61, 10, 5.5, -0.35);               // bigote
+  };
+  const pomp = (g: CanvasRenderingContext2D): void => { blob(g, 81, 27, 9.5, 9.5); };
+  const face = (g: CanvasRenderingContext2D): void => { blob(g, 45, 53, 16, 14); };
+  const eyes = (g: CanvasRenderingContext2D): void => { blob(g, 39, 51, 2.8, 2.8); blob(g, 51, 51, 2.8, 2.8); };
+  const lids = (g: CanvasRenderingContext2D): void => { g.fillRect(36, 50.4, 6.5, 1.6); g.fillRect(48, 50.4, 6.5, 1.6); };
+  const belt = (g: CanvasRenderingContext2D): void => { g.fillRect(22, 114, 46, 9); g.fillRect(40, 112, 12, 13); };
+  const WHITE: Palette = { body: [C.sky, 1], lit: [C.sky, 1], shade: [C.sky, 0.8] };        // barba, ribete, pompón, puño y manopla: lo más claro
+  const FACE: Palette = { body: [C.sky, 0.3], lit: [C.sky, 0.42], shade: [C.sky, 0.2] };    // cara: velada, para que la barba y los ojos se lean
+  const COAT: Palette = { body: [C.ink, 1], lit: [C.far, 1], shade: [C.hillShade, 1] };       // abrigo y mangas: tono medio, para que barba y puños destaquen
+  const EYE: Palette = { body: [C.hill, 1], lit: [C.hill, 1], shade: [C.hill, 1] };
+  const HALO: Palette = { body: [C.hill, 0.95], lit: [C.hill, 0.95], shade: [C.hill, 0.95] };
+  /** Forma dilatada unos px: sirve de halo oscuro alrededor de una pieza. */
+  const grow = (draw: Draw, r: number): Draw => (g): void => { for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; g.save(); g.translate(Math.cos(a) * r, Math.sin(a) * r); draw(g); g.restore(); } };
+  const haloOf = (w: number, h: number, draw: Draw, r = 2.6): PartSprite => digitPart(w, h, grow(draw, r), HALO, 3.4, 4.6, DIG);
+  const santa = compose(SW, SHT, [digitPart(SW, SHT, coat, COAT, 4.4, 6.2, DIG), digitPart(SW, SHT, belt, EYE, 4.2, 6, DIG)]);
+  const headAll = (g: CanvasRenderingContext2D): void => { hat(g); trim(g); face(g); };
+  const eraseFrom = (spr: PartSprite, ...draws: Draw[]): void => { const g = spr.c.getContext('2d') as CanvasRenderingContext2D; g.save(); g.scale(2, 2); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; for (const d of draws) d(g); g.restore(); };
+  const headLayers = digitPart(SW, SHT, hat, PAL.cobalt, 3.8, 5.4, DIG);
+  const santaHead = compose(SW, SHT, [headLayers]);
+  eraseFrom(santaHead, trim, face);                        // lo pálido borra lo de debajo y se dibuja con su tono
+  { const g = santaHead.c.getContext('2d') as CanvasRenderingContext2D;
+    g.drawImage(digitPart(SW, SHT, face, FACE, 3.4, 5, DIG).c, 0, 0, SW * 2, SHT * 2);
+    g.drawImage(digitPart(SW, SHT, trim, WHITE, 3.6, 5.2, DIG).c, 0, 0, SW * 2, SHT * 2); }
+  const pompom = compose(SW, SHT, [digitPart(SW, SHT, pomp, WHITE, 3.4, 5, DIG)]);
+  const eyesOpen = compose(SW, SHT, [digitPart(SW, SHT, eyes, EYE, 2.4, 3.8, DIG)]);
+  const eyesShut = compose(SW, SHT, [digitPart(SW, SHT, lids, EYE, 2.2, 3.4, DIG)]);
+  // brazo: manga cobalt con puño blanco, antebrazo y mano (manopla con pulgar); cada tramo con su pivote en (6,9)
+  const upperD: Draw = (g) => { g.lineCap = 'round'; bar(g, 6, 9, 25, 9, 10); };
+  const foreD: Draw = (g) => { g.lineCap = 'round'; bar(g, 6, 9, 22, 9, 8.6); };
+  const cuffD: Draw = (g) => { g.beginPath(); g.roundRect(19, 3, 6, 12, 3); g.fill(); };
+  const handD: Draw = (g) => { blob(g, 11, 10, 6.4, 6.6); blob(g, 8.5, 3.6, 2.8, 4.4, -0.4); };
+  const upper = compose(32, 18, [digitPart(32, 18, upperD, COAT, 3.8, 5.4, DIG)]);
+  const fore = compose(32, 18, [digitPart(32, 18, foreD, COAT, 3.8, 5.4, DIG), digitPart(32, 18, cuffD, WHITE, 3.2, 4.8, DIG)]);
+  const hand = compose(22, 20, [digitPart(22, 20, handD, WHITE, 3.0, 5, DIG)]);
+  const halo = { head: haloOf(SW, SHT, headAll, 2.4), upper: haloOf(32, 18, upperD, 2.4), fore: haloOf(32, 18, (g) => { foreD(g); cuffD(g); }, 2.4), hand: haloOf(22, 20, handD, 2.2) };
+  return { torso, tail, head, antlers, thigh, shin, thighFar, shinFar, sleigh, sack, gifts, santa, santaHead, pompom, eyesOpen, eyesShut, upper, fore, hand, halo };
+}
+
 /* ───────────────────────── suelo ───────────────────────── */
 function paintGround(): { front: HTMLCanvasElement } {
   const make = (): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = DW; c.height = SH; return [c, c.getContext('2d') as CanvasRenderingContext2D]; };
@@ -36,12 +172,364 @@ function paintGround(): { front: HTMLCanvasElement } {
   return { front };
 }
 
+/* ───────────────────────── actores ───────────────────────── */
+interface Puff { x: number; y: number; vx: number; vy: number; age: number; life: number; ch: number }
+interface Gift { x: number; y: number; vx: number; vy: number; rot: number; vr: number; design: number; age: number; bounces: number; rest: boolean; ttl: number }
+interface Leg { off: number; front: boolean; far: boolean }
+const LEGS: Leg[] = [
+  { off: 0.1, front: true, far: true }, { off: 0.6, front: false, far: true },
+  { off: 0, front: true, far: false }, { off: 0.5, front: false, far: false }
+];
+const STRIDE = 338;                // px recorridos por ciclo de zancada
+const A_HIP = 0.46, K_FLEX = 1.0;
 
-/** La montaña de dígitos de abajo (estática): el árbol se planta en su cresta. */
-export class Hill {
-  readonly canvas = document.createElement('canvas');
+/**
+ * Suelo de colinas de dígitos y trineo con dos renos que cruzan la carta de lado a lado.
+ * El galope depende de la distancia recorrida (los cascos no patinan). Si se pulsa el trineo, cae un regalo del saco.
+ */
+export class Scene {
+  readonly canvas: HTMLCanvasElement;
+  private readonly g: CanvasRenderingContext2D;
+  private readonly P: Parts;
+  private readonly ground: { front: HTMLCanvasElement };
+  private readonly dig: HTMLCanvasElement[];
+  private live = false;
+  private reduced = false;
+  private t = 0;
+  private fade = 0;
+  private mode: 'wait' | 'run' | 'pause' = 'wait';
+  private wait = 0;
+  private dir = 1;
+  private lead = 0;
+  private dist = 0;
+  private puffs: Puff[] = [];
+  gifts: Gift[] = [];
+  private hop = 0; private squash = 0;
+  private lastPaint = -1;
+  private contact = [false, false, false, false, false, false, false, false];
+  private box = { x0: 0, y0: 0, x1: 0, y1: 0, on: false };
+  private minX = 0; private maxX = 0;
+  private pMinX = 0; private pMaxX = 0;
+  /** Cambios pendientes de subir en cada mitad. */
+  dirtyL = true; dirtyR = true;
+  /** Regalos soltados desde que se abrió (para pruebas). */
+  dropped = 0;
+
+  /** Capas auxiliares: el convoy se pinta aparte y se le añade un contorno oscuro (silueta desplazada) para que destaque sobre el árbol claro. */
+  private layer = document.createElement('canvas'); private sil = document.createElement('canvas');
   constructor() {
-    this.canvas.width = DW; this.canvas.height = SH;
-    (this.canvas.getContext('2d') as CanvasRenderingContext2D).drawImage(paintGround().front, 0, 0);
+    this.layer.width = this.sil.width = DW; this.layer.height = this.sil.height = SH;
+    this.canvas = document.createElement('canvas'); this.canvas.width = DW; this.canvas.height = SH;
+    this.g = this.canvas.getContext('2d') as CanvasRenderingContext2D;
+    this.P = makeParts();
+    this.ground = paintGround();
+    this.dig = buildSprites(DIG);
   }
+
+  /** Se retira con un fundido (al cerrar la tarjeta). */
+  leave(): void { this.leaving = true; }
+  private leaving = false;
+
+  hide(): void { this.live = false; this.leaving = false; this.g.clearRect(0, 0, DW, SH); this.markAll(); this.gifts = []; this.puffs = []; this.queue = []; this.box.on = false; }
+
+  show(reduced: boolean): void {
+    this.reduced = reduced; this.live = true; this.leaving = false; this.t = 0; this.fade = reduced ? 1 : 0; this.mode = 'wait'; this.wait = reduced ? 0 : 1.7;
+    this.dir = 1; this.lead = -60; this.dist = 0; this.gifts = []; this.puffs = []; this.queue = []; this.dropped = 0; this.lastPaint = -1;
+    if (reduced) { this.mode = 'pause'; this.lead = DW * 0.62; this.dir = 1; this.dist = 0; }
+    if (!this.convoy) { this.mode = 'pause'; this.wait = 1e9; }
+    this.markAll(); this.paint();
+  }
+
+  private markAll(): void { this.dirtyL = this.dirtyR = true; }
+
+  /** ¿Hay trineo bajo el punto (doble página)? */
+  over(x: number, y: number): boolean { const b = this.box; return this.live && this.convoy && b.on && x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1; }
+
+  /** Pulsación: si cae sobre el trineo suelta un regalo y devuelve true. */
+  tap(x: number, y: number): boolean {
+    if (!this.over(x, y)) return false;
+    const sp = this.mode === 'run' ? 350 * this.dir : 0;
+    const gx = this.box.x0 + (this.box.x1 - this.box.x0) * (this.dir > 0 ? 0.36 : 0.64), gy = this.box.y0 + 30;
+    const g: Gift = { x: gx, y: gy, vx: sp * 0.85 + rand(-45, 45), vy: this.reduced ? 0 : -430, rot: rand(-0.4, 0.4), vr: rand(-4, 4), design: Math.floor(Math.random() * 3), age: 0, bounces: 0, rest: false, ttl: 8.4 };
+    if (this.reduced) { g.y = groundY(g.x) - 16; g.rest = true; g.vx = 0; g.vr = 0; }
+    this.gifts.push(g); if (this.gifts.length > 30) this.gifts.shift();
+    this.squash = 1; this.hop = 1; this.dropped++;
+    this.lastPaint = -1;
+    return true;
+  }
+
+  private queue: Array<{ at: number; x: number; y: number; vx: number; vy: number }> = [];
+  /**
+   * Explosión de regalos: `n` regalos salen disparados en abanico desde (x, y) (coordenadas de doble página), en tandas rápidas,
+   * rebotan y se quedan en el suelo un buen rato. El trineo da un brinco y suelta nieve.
+   */
+  burst(x: number, y: number, n = 16): void {
+    if (!this.live) return;
+    for (let i = 0; i < n; i++) {
+      const u = n > 1 ? i / (n - 1) : 0.5, ang = -Math.PI / 2 + (u - 0.5) * 2.3 + rand(-0.12, 0.12), v = rand(560, 980);
+      this.queue.push({ at: this.t + i * 0.035 + rand(0, 0.03), x: x + rand(-16, 16), y: y + rand(-6, 6), vx: Math.cos(ang) * v * 0.85, vy: Math.sin(ang) * v * 0.82 });
+    }
+    this.hop = 1; this.squash = 1; this.spawnPuffs(x, y + 20, 10, 140); this.lastPaint = -1;
+  }
+  private flushQueue(): void {
+    if (!this.queue.length) return;
+    const rest: typeof this.queue = [];
+    for (const q of this.queue) {
+      if (q.at > this.t) { rest.push(q); continue; }
+      const g: Gift = { x: q.x, y: q.y, vx: q.vx, vy: q.vy, rot: rand(-0.6, 0.6), vr: rand(-9, 9), design: Math.floor(Math.random() * 3), age: 0, bounces: 0, rest: false, ttl: 14 };
+      if (this.reduced) { g.x = q.x + q.vx * 0.25; g.y = groundY(g.x) - 16; g.rest = true; g.vx = 0; g.vr = 0; g.vy = 0; }
+      this.gifts.push(g); if (this.gifts.length > 30) this.gifts.shift();
+      this.spawnPuffs(q.x, q.y, 1, 60);
+    }
+    this.queue = rest;
+  }
+
+  update(dt: number): void {
+    if (!this.live || this.frozen) return;
+    dt = Math.min(dt, 0.05); this.t += dt;
+    if (this.leaving) { this.fade -= dt / 0.55; if (this.fade <= 0) { this.hide(); return; } }
+    else if (this.fade < 1) this.fade = Math.min(1, this.fade + dt / 0.9);
+    this.hop = Math.max(0, this.hop - dt * 3.2); this.squash = Math.max(0, this.squash - dt * 2.6);
+    // carrera
+    if (!this.reduced) {
+      if (this.mode === 'wait') { this.wait -= dt; if (this.wait <= 0) { this.mode = 'run'; this.dir = 1; this.lead = -60; } }
+      else if (this.mode === 'run') {
+        const v = 350 * (0.35 + 0.65 * Math.min(1, this.runT() / 1.2));
+        this.lead += this.dir * v * dt; this.dist += v * dt; this.mt += dt;
+        if ((this.dir > 0 && this.lead > DW + 1000) || (this.dir < 0 && this.lead < -1000)) { this.mode = 'pause'; this.wait = 1.3; }
+      } else {
+        this.wait -= dt;
+        if (this.wait <= 0) { this.dir = -this.dir; this.lead = this.dir > 0 ? -60 : DW + 60; this.mode = 'run'; this.mt = 0; }
+      }
+    }
+    this.flushQueue();
+    // regalos
+    for (const g of this.gifts) {
+      g.age += dt;
+      if (g.rest) continue;
+      g.vy += 1800 * dt; g.x += g.vx * dt; g.y += g.vy * dt; g.rot += g.vr * dt;
+      if (g.ttl > 10 && g.y < OY + 24 && g.vy < 0) { g.y = OY + 24; g.vy *= -0.25; }     // techo de la franja: los regalos del estallido no se cortan
+      const gy = groundY(g.x) - 14;
+      if (g.y >= gy) {
+        g.y = gy;
+        if (g.vy > 160 && g.bounces < 3) { g.vy *= g.ttl > 10 ? -0.5 : -0.38; g.vx *= 0.55; g.vr *= 0.5; g.bounces++; this.spawnPuffs(g.x, gy + 12, 3, 40); }
+        else { g.vy = 0; g.vx = 0; g.vr = 0; g.rest = true; g.rot = Math.round(g.rot / (Math.PI / 2)) * 0.12; }
+      }
+    }
+    this.gifts = this.gifts.filter((g) => g.age < g.ttl);
+    // polvo de nieve
+    for (const p of this.puffs) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 30 * dt; p.vx *= 0.97; }
+    this.puffs = this.puffs.filter((p) => p.age < p.life);
+    const moving = this.mode === 'run' || this.queue.length > 0 || this.gifts.length > 0 || this.puffs.length > 0 || this.fade < 1 || this.hop > 0 || this.squash > 0;
+    if (!moving && this.lastPaint >= 0) return;
+    if (this.lastPaint < 0 || this.t - this.lastPaint >= 1 / 30) { this.lastPaint = this.t; this.paint(); }
+  }
+
+  /** ¿Hay trineo? En la pestaña «Regalos en el árbol» solo se pinta el suelo. */
+  private convoy = true;
+  setConvoy(on: boolean): void {
+    if (on === this.convoy) return;
+    this.convoy = on; this.gifts = []; this.puffs = []; this.queue = []; this.box.on = false; this.dropped = 0; this.hop = this.squash = 0;
+    if (on) { this.mode = this.reduced ? 'pause' : 'wait'; this.wait = this.reduced ? 0 : 1.2; this.dir = 1; this.lead = this.reduced ? DW * 0.62 : -60; this.dist = 0; this.mt = 0; }
+    else { this.mode = 'pause'; this.wait = 1e9; }
+    this.lastPaint = -1; this.markAll();
+  }
+  /** Quita los regalos que rodaban por el suelo (al cambiar de pestaña o al volver al árbol). */
+  clearGifts(): void { this.gifts = []; this.puffs = []; this.queue = []; this.lastPaint = -1; this.markAll(); }
+
+  private mt = 0;
+  private frozen = false;
+  private runT(): number { return this.mt; }
+
+  private spawnPuffs(x: number, y: number, n: number, spread: number): void {
+    for (let i = 0; i < n && this.puffs.length < 40; i++) this.puffs.push({ x: x + rand(-4, 4), y, vx: rand(-spread, spread) * 0.5 - this.dir * 20, vy: rand(-45, -15), age: 0, life: rand(0.5, 0.9), ch: Math.floor(Math.random() * 4) });
+  }
+
+  /* ───── dibujo ───── */
+  private img(g: CanvasRenderingContext2D, p: PartSprite, px: number, py: number): void { g.drawImage(p.c, -px, -py, p.w, p.h); }
+
+  /** Papá Noel (origen en los pies): cuerpo, cabeza con cabeceo y pompón con retardo, parpadeo y brazo de dos tramos que saluda. */
+  private santaFigure(g: CanvasRenderingContext2D, bounce: number): void {
+    const P = this.P, t = this.reduced ? 0 : this.t, AX = 45, AY = 128;
+    const wave = (o = 0): number => Math.sin(t * 7 - o);
+    this.img(g, P.santa, AX, AY);
+    // cabeza: cabeceo leve alrededor del cuello + pompón péndulo
+    const nod = this.reduced ? 0 : Math.sin(t * 3.1) * 0.022 + bounce * 0.012;
+    g.save(); g.translate(45 - AX, 72 - AY); g.rotate(nod); g.translate(-(45 - AX), -(72 - AY));
+    this.img(g, P.halo.head, AX, AY); this.img(g, P.santaHead, AX, AY);
+    g.save(); g.translate(78 - AX, 25 - AY); g.rotate(this.reduced ? 0 : Math.sin(t * 3.1 - 1.1) * 0.2 + Math.sin(t * 7.3) * 0.05); g.translate(-(78 - AX), -(25 - AY)); this.img(g, P.pompom, AX, AY); g.restore();
+    const blink = !this.reduced && (t % 3.6) > 3.48;      // cierra los ojos ~120 ms cada 3,6 s
+    this.img(g, blink ? P.eyesShut : P.eyesOpen, AX, AY);
+    g.restore();
+    // brazo: hombro → codo → muñeca, cada tramo con su desfase para un saludo suelto
+    g.save(); g.translate(72 - AX, 70 - AY); g.rotate(-0.32 + 0.12 * wave());
+    this.img(g, P.halo.upper, 6, 9); this.img(g, P.upper, 6, 9);
+    g.translate(19, 0); g.rotate(-0.85 + 0.5 * wave(0.7));
+    this.img(g, P.halo.fore, 6, 9); this.img(g, P.fore, 6, 9);
+    g.translate(16, 0); g.rotate(0.28 * wave(1.5));
+    this.img(g, P.halo.hand, 4, 10); this.img(g, P.hand, 4, 10);
+    g.restore();
+  }
+
+  private paint(): void {
+    const g = this.g;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, DW, SH);
+    g.globalAlpha = this.fade; const rise = (1 - this.fade) * 40;
+    this.minX = 1e9; this.maxX = -1e9;
+    const lg = this.layer.getContext('2d') as CanvasRenderingContext2D;
+    lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, DW, SH);
+    lg.save(); lg.translate(0, -OY + rise);
+    if (this.convoy && (this.mode === 'run' || this.reduced)) this.drawConvoy(lg);
+    this.drawGifts(lg);
+    lg.restore();
+    if (this.minX < this.maxX) {   // solo la franja ocupada por el convoy y los regalos
+      const bx = Math.max(0, Math.floor(this.minX - 14)), bw = Math.min(DW, Math.ceil(this.maxX + 14)) - bx;
+      if (bw > 0) {
+        const sg = this.sil.getContext('2d') as CanvasRenderingContext2D;
+        sg.setTransform(1, 0, 0, 1, 0, 0); sg.globalCompositeOperation = 'source-over'; sg.clearRect(bx, 0, bw, SH);
+        sg.drawImage(this.layer, bx, 0, bw, SH, bx, 0, bw, SH); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#03156B'; sg.fillRect(bx, 0, bw, SH);
+        const prevA = g.globalAlpha; g.globalAlpha = prevA * 0.88;
+        for (const [r, n] of [[HALO_R, 12], [HALO_R * 0.55, 8], [HALO_R * 1.5, 16]] as const) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + r; g.drawImage(this.sil, bx, 0, bw, SH, bx + Math.cos(a) * r, Math.sin(a) * r, bw, SH); }
+        g.drawImage(this.sil, bx, 0, bw, SH, bx, 0, bw, SH);
+        g.globalAlpha = prevA;
+      }
+    }
+    g.drawImage(this.layer, 0, 0);
+    g.drawImage(this.ground.front, 0, rise);
+    g.save(); g.translate(0, -OY + rise); this.drawPuffs(g); g.restore();
+    g.globalAlpha = 1;
+    const x0 = Math.min(this.minX, this.pMinX), x1 = Math.max(this.maxX, this.pMaxX);
+    if (this.fade < 1) { this.dirtyL = this.dirtyR = true; } else if (x1 >= x0) { if (x0 < TW) this.dirtyL = true; if (x1 > TW) this.dirtyR = true; }
+    this.pMinX = this.minX; this.pMaxX = this.maxX;
+  }
+
+  private note(x0: number, x1: number): void { if (x0 < this.minX) this.minX = x0; if (x1 > this.maxX) this.maxX = x1; }
+
+  private drawConvoy(g: CanvasRenderingContext2D): void {
+    const d = this.dir;
+    const phi = (this.dist / STRIDE) * Math.PI * 2;
+    const offs = [0, -310, -750];
+    const xs = offs.map((o) => this.lead + d * o);
+    if (this.reduced) { this.box.on = false; }
+    // arneses (bajo los renos)
+    const gy = (x: number): number => groundY(x);
+    this.reindeer(g, xs[0] as number, phi, 0);
+    this.reindeer(g, xs[1] as number, phi, 0.27);
+    // trineo
+    const sx = xs[2] as number, sp = slopeAt(sx);
+    const bounce = (this.mode === 'run' ? Math.sin(phi * 2 + 0.6) * 1.2 : 0) - (this.hop > 0 ? Math.sin((1 - this.hop) * Math.PI) * 11 : 0);
+    const sy = gy(sx) - 4 * S + bounce;
+    const SS = S * 1.25;
+    g.save(); g.translate(sx, sy); g.rotate(sp); g.scale(d * SS, SS);
+    this.img(g, this.P.sleigh, SL_ROOT.x, SL_ROOT.y);
+    // saco con tres regalos asomando
+    const sq = 1 - 0.2 * Math.sin(Math.min(1, this.squash) * Math.PI) * (this.squash > 0 ? 1 : 0);
+    g.save(); g.translate(-30, -26); g.scale((1 + (1 - sq) * 0.7) * 0.86, sq * 0.86);
+    for (const [gi, gx, gyy, rot, sc] of [[0, 30, 36, -0.25, 1], [1, 68, 34, 0.3, 0.95], [2, 49, 14, 0.05, 0.9]] as const) {
+      g.save(); g.translate(gx - SACK_PIV.x, gyy - SACK_PIV.y); g.rotate(rot); g.scale(sc * 1.12, sc * 1.12); this.img(g, this.P.gifts[gi] as PartSprite, 20, 30); g.restore();
+    }
+    this.img(g, this.P.sack, SACK_PIV.x, SACK_PIV.y);
+    g.restore();
+    // Papá Noel sentado delante del saco, saludando
+    g.save(); g.translate(40, -14); g.scale(1.12, 1.12); this.santaFigure(g, bounce); g.restore();
+    g.restore();
+    // cajón de pulsación (doble página)
+    const hw = 100 * SS;
+    this.box = { x0: sx - hw, x1: sx + hw, y0: sy - 125 * SS, y1: sy + 10, on: true };
+    this.note(sx - 260, sx + 260);
+    // hilos del arnés
+    const h1 = { x: (xs[0] as number) - d * 54 * S, y: gy(xs[0] as number) - 78 * S };
+    const h2a = { x: (xs[1] as number) + d * 46 * S, y: gy(xs[1] as number) - 80 * S };
+    const h2b = { x: (xs[1] as number) - d * 54 * S, y: gy(xs[1] as number) - 80 * S };
+    const sl = { x: sx + d * 84 * SS, y: sy - 40 * SS };
+    this.line(g, h2a, h1); this.line(g, sl, h2b);
+  }
+
+  private line(g: CanvasRenderingContext2D, a: { x: number; y: number }, b: { x: number; y: number }): void {
+    const len = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(2, Math.round(len / 6));
+    for (let i = 1; i < n; i++) {
+      const u = i / n, sag = Math.sin(u * Math.PI) * 5;
+      const spr = this.dig[(i % 4) * TONES.length + (i % 3 === 0 ? 2 : 0)] as HTMLCanvasElement;
+      g.drawImage(spr, a.x + (b.x - a.x) * u - 4, a.y + (b.y - a.y) * u + sag - 4, 8, 8);
+    }
+  }
+
+  /** Un reno completo con la fase de galope (ciclos = phi/2π + desfase). */
+  private reindeer(g: CanvasRenderingContext2D, x: number, phi: number, off: number): void {
+    const d = this.dir, P = this.P, pr = phi + off * Math.PI * 2;
+    const pitch = slopeAt(x) + 0.035 * Math.sin(2 * pr + 0.8);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    // pose de las patas
+    const legs = LEGS.map((L) => {
+      const u = pr + L.off * Math.PI * 2, hip = A_HIP * Math.sin(u) * (L.front ? 1 : 0.85), flex = K_FLEX * Math.max(0, Math.cos(u)) * (L.front ? 1 : 0.8) + 0.12;
+      const a2 = hip - flex, ax = L.front ? T_SHOULDER.x : T_HIP.x, ay = 80;
+      const fx = ax + T_LEN * Math.sin(hip) + SH_LEN * Math.sin(a2), fy = ay + T_LEN * Math.cos(hip) + SH_LEN * Math.cos(a2);
+      return { L, hip, flex, ax, ay, fx, fy, u };
+    });
+    // el cuerpo se coloca para que el casco más bajo toque el suelo
+    let ry = 1e9;
+    for (const l of legs) {
+      const lx = (l.fx - T_ROOT.x) * S * d, ly = (l.fy - T_ROOT.y) * S;
+      const wx = x + lx * cp - ly * sp, wyOff = lx * sp + ly * cp;
+      ry = Math.min(ry, groundY(wx) + 5 - wyOff);
+    }
+    // polvo cuando un casco toca el suelo
+    legs.forEach((l, i) => {
+      const down = Math.cos(l.u) < -0.2 && Math.cos(l.u) > -0.9; // apoyado
+      const idx = i + (off > 0 ? 4 : 0);
+      if (down && !this.contact[idx]) { this.contact[idx] = true; if (Math.random() < 0.45) { const lx = (l.fx - T_ROOT.x) * S * d; this.spawnPuffs(x + lx, groundY(x + lx) - 3, 2, 50); } }
+      else if (!down) this.contact[idx] = false;
+    });
+    g.save(); g.translate(x, ry); g.rotate(pitch); g.scale(d * S, S);
+    const leg = (l: typeof legs[number]): void => {
+      const th = l.L.far ? P.thighFar : P.thigh, sh = l.L.far ? P.shinFar : P.shin;
+      g.save(); g.translate(l.ax - T_ROOT.x, l.ay - T_ROOT.y + (l.L.far ? -2 : 0)); g.rotate(-l.hip);
+      this.img(g, th, 15, 6);
+      g.translate(0, T_LEN); g.rotate(l.flex); this.img(g, sh, 10, 4);
+      g.restore();
+    };
+    for (const l of legs) if (l.L.far) leg(l);
+    // rabo: sale de la grupa y se menea con el galope (más vivo cuanto más rápido)
+    g.save(); g.translate(T_TAIL.x - T_ROOT.x, T_TAIL.y - T_ROOT.y); g.rotate(this.reduced ? 0 : 0.05 + 0.32 * Math.sin(2 * pr + 1.6) + 0.1 * Math.sin(5 * pr)); this.img(g, P.tail, 46, 50); g.restore();
+    g.save(); g.translate(-T_ROOT.x, -T_ROOT.y); g.drawImage(P.torso.c, 0, 0, P.torso.w, P.torso.h); g.restore();
+    // cabeza y astas con desfase respecto al trote
+    const nod = -0.1 + 0.07 * Math.sin(2 * pr + 0.6);
+    g.save(); g.translate(T_NECK.x - T_ROOT.x, T_NECK.y - T_ROOT.y); g.rotate(nod);
+    g.save(); g.translate(0, 0); g.rotate(-0.03 * Math.sin(2 * pr + 2));
+    this.img(g, P.antlers, ANT_PIV.x + 6, ANT_PIV.y - 6); g.restore();
+    this.img(g, P.head, HEAD_PIV.x, HEAD_PIV.y); g.restore();
+    for (const l of legs) if (!l.L.far) leg(l);
+    g.restore();
+    this.note(x - 240, x + 240);
+  }
+
+  private drawGifts(g: CanvasRenderingContext2D): void {
+    for (const k of this.gifts) {
+      const a = k.age > k.ttl - 1.6 ? clamp(1 - (k.age - (k.ttl - 1.6)) / 1.5, 0, 1) : 1;
+      g.save(); g.globalAlpha *= a; g.translate(k.x, k.y); g.rotate(k.rot); g.scale(1.18, 1.18);
+      this.img(g, this.P.gifts[k.design] as PartSprite, 20, 26); g.restore();
+      this.note(k.x - 50, k.x + 50);
+    }
+  }
+
+  private drawPuffs(g: CanvasRenderingContext2D): void {
+    for (const p of this.puffs) {
+      const u = p.age / p.life, sz = 11 * (1 - u * 0.5);
+      g.globalAlpha = this.fade * (1 - u) * 0.9;
+      g.drawImage(this.dig[p.ch * TONES.length + 1] as HTMLCanvasElement, p.x - sz / 2, p.y - sz / 2, sz, sz);
+      this.note(p.x - 8, p.x + 8);
+    }
+    g.globalAlpha = 1;
+  }
+
+  /** Para pruebas. */
+  info(): { mode: string; lead: number; dir: number; gifts: number; box: { x0: number; y0: number; x1: number; y1: number; on: boolean }; giftPos: Array<{ x: number; y: number; rest: boolean }> } {
+    return { mode: this.mode, lead: this.lead, dir: this.dir, gifts: this.gifts.length, box: this.box, giftPos: this.gifts.map((k) => ({ x: k.x, y: k.y, rest: k.rest })) };
+  }
+  /** Para pruebas: deja el convoy en una posición concreta. */
+  debugPlace(lead: number, dir: number, phiDist = 0): void { this.frozen = true; this.fade = 1; this.mode = 'run'; this.lead = lead; this.dir = dir; this.dist = phiDist; this.mt = 5; this.wait = 99; this.lastPaint = -1; this.paintNow(); }
+  paintNow(): void { this.paint(); }
+  debugSanta(): string { const c = document.createElement('canvas'); c.width = 520; c.height = 520; const g = c.getContext('2d') as CanvasRenderingContext2D; g.fillStyle = '#0A3CFF'; g.fillRect(0, 0, 520, 520); g.save(); g.translate(220, 470); g.scale(3.6, 3.6); this.santaFigure(g, 0); g.restore(); return c.toDataURL('image/png'); }
+  debugGifts(): string { const c = document.createElement('canvas'); c.width = 3 * 200; c.height = 200; const g = c.getContext('2d') as CanvasRenderingContext2D; g.fillStyle = '#0A3CFF'; g.fillRect(0, 0, c.width, c.height); for (let i = 0; i < 3; i++) { g.save(); g.translate(30 + i * 200, 20); g.scale(4, 4); g.drawImage((this.P.gifts[i] as PartSprite).c, 0, 0, 40, 40); g.restore(); } return c.toDataURL('image/png'); }
+  debugRelease(): void { this.frozen = false; }
 }

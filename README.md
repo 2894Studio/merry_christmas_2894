@@ -32,9 +32,9 @@ Abre `index.html` en el navegador (ya incluido compilado).
 
 ## Rama `exploracion-regalos-arbol`
 
-Exploración sin trineo, renos ni Papá Noel: **los regalos cuelgan del árbol** y el usuario los coge de ahí.
+Dos pestañas (selector arriba a la derecha; `?estilo=regalos` abre la segunda):
 
-- 16 regalos (los tres diseños del estilo «Dibujo»: contorno azul marino, sombreado de tres tonos y rayado) cuelgan de un hilo, dos por altura y en lados opuestos. Viven en el espacio del árbol: **giran con él**, pasan por detrás (más tenues) y se balancean al girar. Solo se pueden coger los de delante.
-- Al pulsar uno, el hilo se suelta, el regalo cae, rebota en la cresta de la montaña y se queda un rato. Al coger 5, el árbol se transforma en «Feliz Navidad 2026» y estalla una lluvia de regalos; «Volver al árbol» los vuelve a colgar.
-- **Contador junto al puntero**: con ratón lo sigue; en táctil aparece junto al último toque unos segundos. Una etiqueta señala un regalo hasta el primero que se coge.
-- Código: `src/treeGifts.ts` (regalos colgantes, posición 3D, pulsación), `src/gifts.ts` (sprites «Dibujo» y regalos que caen/estallan), `src/styles.ts` (rasterizado «dibujo», solo los materiales de los regalos), `src/scene.ts` (solo la montaña). Las exploraciones de estilos (realista, avatar 3D y modelo 3D) siguen en la rama `exploracion-trineo`.
+- **Dígitos** (por defecto): la versión de `main` — Papá Noel, trineo y renos de dígitos recorren la montaña; se pulsa el trineo para que suelte un regalo (el primero cae solo a los 7 s). Al llegar a 5, el árbol se transforma en «Feliz Navidad 2026» y estalla una lluvia de regalos desde el trineo.
+- **Regalos en el árbol**: sin trineo; **5 regalos pequeños cuelgan del árbol** (3 de cara y 2 a los lados, ya por detrás de la silueta), así que hay que **girar el árbol** para encontrarlos todos. Giran con él, pasan por detrás (más tenues) y se balancean al girar; solo se coge el que mira al espectador. Al soltarse, el regalo cae a la cresta de la montaña. Cuando ya no quedan de frente, la etiqueta dice «Faltan N regalos · gira el árbol». Al coger 5: mensaje + lluvia de regalos; «Volver al árbol» los vuelve a colgar.
+- En ambas, el **contador de regalos acompaña al puntero** (con ratón lo sigue siempre; en táctil aparece junto al último toque unos segundos).
+- Código: `src/scene.ts` (montaña + convoy de dígitos con `setConvoy(false)` para la segunda pestaña), `src/treeGifts.ts` (regalos colgantes: `SPOTS`, posición 3D, pulsación), `src/gifts.ts` (sprites «Dibujo» y regalos que caen/estallan), `src/styles.ts` (rasterizado «dibujo» de los regalos), `src/diorama.ts` (pestañas, punteros, pistas). Las exploraciones de estilos del trineo (realista, avatar 3D y modelo 3D) siguen en la rama `exploracion-trineo`.

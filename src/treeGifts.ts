@@ -9,14 +9,18 @@ interface Hang {
   swing: number; swingV: number; phase: number;
 }
 
-const SIZE = 64;          // lado del regalo (unidades de textura del árbol)
-const STRING = 22;        // largo del hilo
-const ROWS = [540, 615, 690, 765, 840, 915, 990, 1060];   // alturas de las ramas de las que cuelgan (dos regalos por altura, en lados opuestos)
+const SIZE = 44;          // lado del regalo (unidades de textura del árbol)
+const STRING = 16;        // largo del hilo
+/** Cinco regalos: tres de cara al espectador (azimut 0 = justo delante) y dos a los lados, ya por detrás de la silueta, así que hay que girar el árbol para verlos y cogerlos. */
+const SPOTS: ReadonlyArray<{ az: number; y: number }> = [
+  { az: -0.62, y: 690 }, { az: 0.08, y: 840 }, { az: 0.66, y: 985 },     // delante
+  { az: 1.82, y: 760 }, { az: -1.82, y: 920 }                           // laterales
+];
 const clamp = (x: number, a: number, b: number): number => Math.min(b, Math.max(a, x));
 
 /**
  * Regalos que cuelgan del árbol por un hilo. Viven en el mismo espacio que los dígitos (altura, azimut y profundidad sobre el cono),
- * así que giran con el árbol, pasan por detrás y se balancean con el giro. Dos por altura, en lados opuestos; solo se pueden coger los de delante.
+ * así que giran con el árbol, pasan por detrás y se balancean con el giro. Solo se pueden coger los que miran al espectador.
  */
 export class TreeGifts {
   readonly items: Hang[] = [];
@@ -25,10 +29,7 @@ export class TreeGifts {
   hover = -1;
   reduced = false;
   constructor(private readonly tree: DigitTree) {
-    ROWS.forEach((y, r) => {
-      const base = r * 1.9 + 0.35;
-      for (let s = 0; s < 2; s++) this.items.push({ az: base + s * Math.PI, y, design: (r * 2 + s) % 3, k: 0, target: 1, delay: 0, swing: 0, swingV: 0, phase: Math.random() * 6.28 });
-    });
+    SPOTS.forEach((p, i) => this.items.push({ az: p.az, y: p.y, design: i % 3, k: 0, target: 1, delay: 0, swing: 0, swingV: 0, phase: Math.random() * 6.28 }));
   }
   setSprites(s: PartSprite[]): void { this.sprites = s; }
   get size(): number { return SIZE; }
@@ -37,6 +38,8 @@ export class TreeGifts {
   reset(animated = true): void {
     this.items.forEach((h, i) => { h.target = 1; h.delay = animated && !this.reduced ? 0.15 + i * 0.07 : 0; if (!animated || this.reduced) h.k = 1; });
   }
+  /** Ninguno cuelga (pestaña sin regalos en el árbol). */
+  clear(): void { this.items.forEach((h) => { h.target = 0; h.k = 0; h.delay = 0; }); this.hover = -1; }
   /** Los que quedan se retiran (al formarse el mensaje). */
   hideAll(): void { this.items.forEach((h, i) => { h.target = 0; h.delay = i * 0.03; }); }
   get remaining(): number { return this.items.reduce((n, h) => n + (h.target > 0 ? 1 : 0), 0); }

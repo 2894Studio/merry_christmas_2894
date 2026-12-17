@@ -2,7 +2,7 @@ import { CONFIG, FONT_FAMILY, PAGE } from './config';
 import { Snow } from './snow';
 import { DigitTree } from './digitTree';
 import { HangingDecor, DW } from './decor';
-import { Hill, SH, groundY } from './scene';
+import { Scene, SH, groundY } from './scene';
 import { GiftFall, makeGiftSprites } from './gifts';
 import { TreeGifts } from './treeGifts';
 import { glowCanvas } from './clasp';
@@ -11,7 +11,10 @@ import { BackBust } from './bust';
 /* Giro: experiencia a pantalla completa en la que el árbol gira 360° al arrastrar (ratón o dedo, con inercia).
    El árbol es un volumen (cara delantera y trasera); por detrás aparece el busto de 2894_ con el correo. La montaña de dígitos y el trineo
    son los de la experiencia (no giran). Logo, pestañas, nieve y guirnaldas fijos.
-   Giro C (`__HINTS__`): además enseña a pulsar el trineo (primer regalo automático, etiqueta que sigue al trineo y contador de regalos) y, al llegar a 5 regalos, el árbol se transforma en «Feliz Navidad 2026». */
+   Giro C (`__HINTS__`): además enseña a conseguir regalos y, al llegar a 5, el árbol se transforma en «Feliz Navidad 2026». Dos pestañas:
+   · «Dígitos»: se pulsa el trineo para que suelte un regalo (el primero cae solo a los 7 s).
+   · «Regalos en el árbol»: 5 regalos cuelgan del árbol (3 delante y 2 a los lados): hay que girarlo para encontrarlos todos.
+   En ambas, el contador de regalos acompaña al puntero. */
 
 declare const __HINTS__: boolean | undefined;
 const HINTS = typeof __HINTS__ !== 'undefined' && __HINTS__;
@@ -26,6 +29,8 @@ const MIN_W = 1100;                         // ancho mínimo al que se muestran 
 const TAU = Math.PI * 2;
 const OY = TH - SH;                         // modo plano: la franja de la montaña cubre y ∈ [OY, TH] de la página
 const GOAL = 5;                             // giro C: regalos que hacen falta para que el árbol se transforme en el mensaje
+const AUTO_GIFT_MS = 7000;                  // pestaña Dígitos: espera antes de soltar el primer regalo solo
+type Mode = 'digitos' | 'regalos';
 const MAIL = 'hey@2894studio.com';
 
 async function boot(): Promise<void> {
@@ -64,17 +69,17 @@ async function boot(): Promise<void> {
   };
 
   /* ---------------- montaña (abajo), guirnaldas (arriba), busto (detrás del árbol) y regalos que caen ---------------- */
-  const hill = new Hill();
+  const scn = new Scene();
   const deco = new HangingDecor();
   const decoBox = $('#decoBox'), sceneBox = $('#sceneBox');
-  decoBox.appendChild(deco.canvas); sceneBox.appendChild(hill.canvas);
+  decoBox.appendChild(deco.canvas); sceneBox.appendChild(scn.canvas);
   const fall = new GiftFall($<HTMLCanvasElement>('#giftCv')); fall.reduced = RM;
   if (HINTS) document.body.classList.add('hints');
   const bust = new BackBust(0, 0, 1000, 0.85);
   bust.init().catch(() => { /* sin busto */ });
-  { const sp = makeGiftSprites(); treeGifts.setSprites(sp); fall.setSprites(sp); treeGifts.reset(false); }
+  { const sp = makeGiftSprites(); treeGifts.setSprites(sp); fall.setSprites(sp); }
   const brand = $('#brand'), mail = $<HTMLAnchorElement>('#mail'), hint = $('#hint'), bustLink = $<HTMLAnchorElement>('#bustLink'), bustTip = $('#bustTip');
-  const tip = $('#giftTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again'), endBox = $('#end');
+  const tipHead = $('#giftTip b'), tipTxt = $('#giftTip span'), tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('#styles button')), tip = $('#giftTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again'), endBox = $('#end');
   const worldCv = $<HTMLCanvasElement>('#worldCv');
   const wg = worldCv.getContext('2d') as CanvasRenderingContext2D;
 
@@ -88,7 +93,7 @@ async function boot(): Promise<void> {
     lay.wd = ss * DW; lay.ss = ss;
     document.documentElement.style.setProperty('--ss', ss + 'px');
     // montaña pegada abajo; el árbol se planta en su cresta (el tronco queda tapado por ella)
-    hill.canvas.style.width = lay.wd + 'px'; hill.canvas.style.height = SH * ss + 'px'; sceneBox.style.height = SH * ss + 'px';
+    scn.canvas.style.width = lay.wd + 'px'; scn.canvas.style.height = SH * ss + 'px'; sceneBox.style.height = SH * ss + 'px';
     fall.resize(vw, vh, dpr, ss);
     const ridge = vh - (SH - (groundY(TW) - OY)) * ss;
     const baseY = ridge + 10 * ss, topSafe = Math.max(vh * 0.2, 130 * Math.min(1, ss + 0.2));
@@ -121,13 +126,14 @@ async function boot(): Promise<void> {
 
   /* ---------------- estado ---------------- */
   let rot = 0, rotV = 0;                          // giro del árbol (rad) y su velocidad
-  let drag: { id: number; x0: number; y0: number; lx: number; lt: number; moved: boolean; gift: number } | null = null;
+  let drag: { id: number; x0: number; y0: number; lx: number; lt: number; moved: boolean; gift: number; sleigh: boolean } | null = null;
   let touched = false;
   const ptr = { x: 0, y: 0, on: false, mouse: false, tx: 0, ty: 0 };   // tx, ty: último punto tocado/movido (no se borra al levantar el dedo)
   const FINE = matchMedia('(hover:hover) and (pointer:fine)').matches;   // como en la web: el brillo y la etiqueta del busto solo con ratón
   let hoverK = 0, tipX = 0, tipY = 0;
   /* pistas (giro C) */
-  let userGifts = 0, tipSince = performance.now(), lastGift = { x: 0, y: 0, px: 50 }, touchUntil = 0;
+  let mode: Mode = new URLSearchParams(location.search).get('estilo') === 'regalos' ? 'regalos' : 'digitos';
+  let userGifts = 0, tipSince = 0, autoDone = false, lastGift = { x: 0, y: 0, px: 0 }, touchUntil = 0, t0 = performance.now();
   let message = false, rotTarget = 0, againAt = 0;
   const startMessage = (): void => {
     if (message) return;
@@ -135,17 +141,40 @@ async function boot(): Promise<void> {
     tree.formMessage(['Feliz', 'Navidad', '2026']);
     hint.classList.add('off'); tip.classList.remove('on');
     againAt = performance.now() + 4200;
-    // los regalos que quedan se retiran del árbol y estalla una lluvia de regalos desde donde se cogió el último (o desde el centro del árbol)
-    treeGifts.hideAll();
-    const from = lastGift.px > 0 && lastGift.y > 0 ? lastGift : { x: lay.cx, y: lay.ty + 760 * lay.k, px: treeGifts.size * lay.k };
-    fall.burst(from.x, from.y, from.px, 16);
+    if (mode === 'regalos') {
+      // los regalos que quedan se retiran del árbol y estalla una lluvia de regalos desde donde se cogió el último (o desde el centro del árbol)
+      treeGifts.hideAll();
+      const from = lastGift.px > 0 && lastGift.y > 0 ? lastGift : { x: lay.cx, y: lay.ty + 760 * lay.k, px: treeGifts.size * lay.k };
+      fall.burst(from.x, from.y, from.px, 16);
+    } else {
+      // estalla una lluvia de regalos desde el trineo (o, si no se ve, desde el suelo, al centro)
+      const bx = scn.info().box;
+      if (bx.on) scn.burst((bx.x0 + bx.x1) / 2, bx.y0 + 40, 16); else { const c = scnPt(lay.vw / 2, lay.vh * 0.9); scn.burst(c.x, c.y - 50, 16); }
+    }
   };
   const stopMessage = (): void => {
     message = false; againAt = 0; endBox.classList.remove('on');
     tree.restoreTree();
-    userGifts = 0; countN.textContent = '0'; treeGifts.reset(true);
+    userGifts = 0; countN.textContent = '0'; lastGift.px = 0; tipSince = performance.now();
+    if (mode === 'regalos') treeGifts.reset(true); else { autoDone = true; scn.clearGifts(); }
+    fall.clear();
   };
   again.addEventListener('click', stopMessage);
+
+  /* ---------------- pestañas: «Dígitos» (trineo) y «Regalos en el árbol» ---------------- */
+  const setMode = (m: Mode, first = false): void => {
+    if (m === mode && !first) return;
+    if (message) { message = false; againAt = 0; endBox.classList.remove('on'); tree.restoreTree(); }
+    mode = m; userGifts = 0; countN.textContent = '0'; lastGift.px = 0; touchUntil = 0; treeGifts.hover = -1;
+    tip.classList.remove('on'); fall.clear(); scn.clearGifts();
+    t0 = performance.now(); autoDone = false; tipSince = 0;
+    if (mode === 'regalos') { scn.setConvoy(false); tipSince = performance.now(); treeGifts.reset(!first); tipHead.textContent = 'Ahora hazlo tú'; tipTxt.textContent = 'pulsa un regalo del árbol'; }
+    else { scn.setConvoy(true); treeGifts.clear(); tipHead.textContent = 'Ahora hazlo tú'; tipTxt.textContent = 'pulsa el trineo'; }
+    for (const b of tabs) b.setAttribute('aria-pressed', String(b.dataset['mode'] === mode));
+    document.body.classList.remove('pointer');
+    try { const u = new URL(location.href); if (mode === 'regalos') u.searchParams.set('estilo', 'regalos'); else u.searchParams.delete('estilo'); history.replaceState(null, '', u); } catch { /* sin historial */ }
+  };
+  for (const b of tabs) b.addEventListener('click', () => setMode(b.dataset['mode'] === 'regalos' ? 'regalos' : 'digitos'));
   const bump = (): void => { countEl.classList.remove('bump'); void countEl.offsetWidth; countEl.classList.add('bump'); };
 
   /* ---------------- punteros ---------------- */
@@ -155,6 +184,16 @@ async function boot(): Promise<void> {
   /** Cresta de la montaña en pantalla (y) bajo la x de pantalla dada: donde se posan los regalos. */
   const crestY = (x: number): number => (groundY((x - (lay.vw - lay.wd) / 2) / lay.ss) - OY) * lay.ss + (lay.vh - SH * lay.ss);
   const groundAt = (x: number, px: number): number => crestY(x) - px * 0.34;
+  /** Punto de pantalla → coordenadas de doble página de la montaña. */
+  const scnPt = (x: number, y: number): { x: number; y: number } => ({ x: (x - (lay.vw - lay.wd) / 2) / lay.ss, y: (y - (lay.vh - SH * lay.ss)) / lay.ss + OY });
+  /** Centro del trineo en pantalla (null si no está a la vista). */
+  const sleighScreen = (): { x: number; y: number; top: number } | null => {
+    const b = scn.info().box; if (!b.on) return null;
+    const x = ((b.x0 + b.x1) / 2) * lay.ss + (lay.vw - lay.wd) / 2, top = (b.y0 - OY) * lay.ss + lay.vh - SH * lay.ss;
+    if (x < 30 || x > lay.vw - 30) return null;
+    return { x, y: top + ((b.y1 - b.y0) / 2) * lay.ss, top };
+  };
+  const sleighAt = (x: number, y: number): boolean => { const s = scnPt(x, y); return scn.over(s.x, s.y); };
   /** Coge el regalo `i` del árbol: cae al suelo y suma uno al contador. */
   const collect = (i: number): void => {
     const g = treeGifts.take(i, lay); if (!g) return;
@@ -187,13 +226,13 @@ async function boot(): Promise<void> {
     const t = treePt(e.clientX, e.clientY);
     tree.setPointer(t.x, t.y, e.timeStamp);
     const d = decoPt(e.clientX, e.clientY); deco.setPointer(d.x, d.y);
-    const hg = message ? -1 : treeGifts.pick(e.clientX, e.clientY, lay); treeGifts.hover = hg;
-    document.body.classList.toggle('pointer', hg >= 0 || overBust(e.clientX, e.clientY));
+    const hg = message || mode !== 'regalos' ? -1 : treeGifts.pick(e.clientX, e.clientY, lay); treeGifts.hover = hg;
+    document.body.classList.toggle('pointer', hg >= 0 || (mode === 'digitos' && sleighAt(e.clientX, e.clientY)) || overBust(e.clientX, e.clientY));
   });
   document.documentElement.addEventListener('pointerleave', () => { ptr.on = false; tree.setPointer(null, null, 0); deco.setPointer(null, null); document.body.classList.remove('pointer'); });
   addEventListener('pointerdown', (e) => {
     if ((e.target as HTMLElement).closest('a,button')) return;
-    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lx: e.clientX, lt: e.timeStamp, moved: false, gift: message ? -1 : treeGifts.pick(e.clientX, e.clientY, lay) };
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lx: e.clientX, lt: e.timeStamp, moved: false, gift: message || mode !== 'regalos' ? -1 : treeGifts.pick(e.clientX, e.clientY, lay), sleigh: mode === 'digitos' && !message && sleighAt(e.clientX, e.clientY) };
     rotV = 0;
     ptr.x = ptr.tx = e.clientX; ptr.y = ptr.ty = e.clientY; ptr.on = true; ptr.mouse = e.pointerType === 'mouse'; touchUntil = performance.now() + 2600;
   });
@@ -203,6 +242,14 @@ async function boot(): Promise<void> {
     if (d.moved) { if (e.timeStamp - d.lt > 160) rotV = 0; return; }
     // pulsación (sin arrastre)
     if (d.gift >= 0) { collect(d.gift); return; }
+    if (d.sleigh) {
+      const s = scnPt(d.x0, d.y0);
+      if (scn.tap(s.x, s.y) && HINTS) {
+        userGifts++; countN.textContent = String(userGifts); bump(); tipSince = -1; autoDone = true; tip.classList.remove('on'); touchUntil = performance.now() + 2600;
+        if (userGifts >= GOAL) startMessage();
+      }
+      return;
+    }
     if (overBust(e.clientX, e.clientY)) { bustLink.click(); return; }
     const t = treePt(e.clientX, e.clientY);
     if (tree.contains(t.x, t.y)) tree.shockwave(t.x, t.y, 520);
@@ -240,19 +287,40 @@ async function boot(): Promise<void> {
     g.setTransform(lay.dpr, 0, 0, lay.dpr, 0, 0);
   };
 
-  /* ---------------- pistas (giro C): etiqueta sobre un regalo y contador junto al puntero ---------------- */
+  /* ---------------- pistas (giro C): etiqueta sobre el trineo o un regalo y contador junto al puntero ---------------- */
   let cx = 0, cy = 0, countOn = false;
   const hints = (now: number): void => {
     if (!HINTS) return;
-    // etiqueta sobre el regalo de delante más centrado, hasta el primer regalo (o unos 20 s)
-    let best = -1, bd = 1e9, bs: { x: number; y: number; px: number } | null = null;
-    for (let i = 0; i < treeGifts.items.length; i++) {
-      const sc = treeGifts.screen(i, lay); if (!sc || !sc.front) continue;
-      const d = Math.abs(sc.x - lay.cx) + Math.abs(sc.y - lay.vh * 0.42) * 0.5; if (d < bd) { bd = d; best = i; bs = sc; }
+    let show = false;
+    if (mode === 'digitos') {
+      // primer regalo solo, si nadie ha pulsado el trineo
+      if (!autoDone && userGifts === 0 && !message && now - t0 > AUTO_GIFT_MS) {
+        const b = scn.info().box, s = sleighScreen();
+        if (b.on && s) { scn.tap((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); autoDone = true; tipSince = now; }
+      }
+      // etiqueta que sigue al trineo hasta el primer toque real (o unos 20 s)
+      const s = sleighScreen();
+      show = !message && autoDone && userGifts === 0 && tipSince > 0 && now - tipSince < 20000 && !!s;
+      if (s) tip.style.transform = `translate(${s.x.toFixed(1)}px, ${(s.top - 6).toFixed(1)}px) translate(-50%, -100%)`;
+    } else {
+      // etiqueta sobre el regalo de delante más centrado; cuando ya no queda ninguno de frente, invita a girar el árbol
+      let best = -1, bd = 1e9, bs: { x: number; y: number; px: number } | null = null;
+      for (let i = 0; i < treeGifts.items.length; i++) {
+        const sc = treeGifts.screen(i, lay); if (!sc || !sc.front) continue;
+        const d = Math.abs(sc.x - lay.cx) + Math.abs(sc.y - lay.vh * 0.42) * 0.5; if (d < bd) { bd = d; best = i; bs = sc; }
+      }
+      const left = treeGifts.remaining;
+      if (best >= 0 && bs) {
+        show = !message && userGifts === 0 && now - tipSince > 1800 && now - tipSince < 21800;
+        if (tipHead.textContent !== 'Ahora hazlo tú') { tipHead.textContent = 'Ahora hazlo tú'; tipTxt.textContent = 'pulsa un regalo del árbol'; }
+        tip.style.transform = `translate(${bs.x.toFixed(1)}px, ${(bs.y - bs.px * 0.55 - 8).toFixed(1)}px) translate(-50%, -100%)`;
+      } else if (left > 0 && userGifts > 0 && !message) {
+        show = true; const t = left === 1 ? 'Falta 1 regalo' : `Faltan ${left} regalos`;
+        if (tipHead.textContent !== t) { tipHead.textContent = t; tipTxt.textContent = 'gira el árbol para encontrar'+(left === 1 ? 'lo' : 'los'); }
+        tip.style.transform = `translate(${lay.cx.toFixed(1)}px, ${(lay.ty + 520 * lay.k).toFixed(1)}px) translate(-50%, -100%)`;
+      }
     }
-    const show = !message && userGifts === 0 && tipSince > 0 && now - tipSince > 1800 && now - tipSince < 21800 && best >= 0 && !!bs;
     tip.classList.toggle('on', show);
-    if (bs) tip.style.transform = `translate(${bs.x.toFixed(1)}px, ${(bs.y - bs.px * 0.55 - 8).toFixed(1)}px) translate(-50%, -100%)`;
     // contador de regalos junto al puntero: con ratón lo sigue siempre; con el dedo aparece junto al último toque unos segundos
     const vis = !message && (ptr.mouse ? ptr.on : now < touchUntil);
     countEl.classList.toggle('on', vis);
@@ -288,6 +356,7 @@ async function boot(): Promise<void> {
     paintTree(now, rotV !== 0 || (drag?.moved ?? false) || tree.busy || glowK > 0.01 !== message);
     treeGifts.update(dt, rotV);
     fall.update(dt, groundAt); fall.draw();
+    scn.update(dt);
     deco.update(dt);
     hints(now);
     // el correo aparece cuando el busto está al frente
@@ -301,15 +370,15 @@ async function boot(): Promise<void> {
 
   addEventListener('resize', resize);
   resize();
-  deco.show(RM); live = true;
+  deco.show(RM); scn.show(RM); setMode(mode, true); live = true;
   requestAnimationFrame(frame);
   setTimeout(() => { if (!touched) hint.classList.add('off'); }, 14000);
 
   if (location.hash === '#debug') {
     (window as unknown as Record<string, unknown>)['__dio'] = {
-      tree, deco, fall, treeGifts, lay, bust,
+      tree, deco, fall, treeGifts, lay, bust, scn, sleigh: () => sleighScreen(), setMode, mode: () => mode,
       setRot: (v: number) => { rot = v; rotV = 0; },
-      getRot: () => rot, getV: () => rotV, dropped: () => fall.dropped, userGifts: () => userGifts,
+      getRot: () => rot, getV: () => rotV, dropped: () => fall.dropped + scn.dropped, userGifts: () => userGifts,
       finish: () => { userGifts = GOAL; startMessage(); }, setGifts: (n: number) => { userGifts = n; }, message: () => message,
       collect, pick: (x: number, y: number) => treeGifts.pick(x, y, lay), gift: (i: number) => treeGifts.screen(i, lay),
       mail: MAIL
