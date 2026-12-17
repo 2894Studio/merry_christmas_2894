@@ -1,1 +1,10 @@
-{"name":"carta2894","private":true,"type":"module","version":"1.0.0","dependencies":{"@chenglou/pretext":"^1.0.0","@fontsource/alex-brush":"^5.3.1","@fontsource/allura":"^5.3.1","@fontsource/caveat":"^5.3.1","@fontsource/great-vibes":"^5.3.1","@fontsource/italianno":"^5.3.1","@fontsource/parisienne":"^5.3.1","@fontsource/pinyon-script":"^5.3.1","three":"^0.187.0"},"devDependencies":{"@types/three":"^0.187.0","esbuild":"^0.28.2","typescript":"^7.0.2"}}
+{
+  "name": "carta2894",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

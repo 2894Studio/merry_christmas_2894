@@ -68,7 +68,7 @@ async function boot(): Promise<void> {
   if (HINTS) document.body.classList.add('hints');
   const bust = new BackBust(0, 0, 1000, 0.85);
   bust.init().catch(() => { /* sin busto */ });
-  const brand = $('#brand'), tabs = $('#tabs'), mail = $<HTMLAnchorElement>('#mail'), hint = $('#hint'), bustLink = $<HTMLAnchorElement>('#bustLink');
+  const brand = $('#brand'), mail = $<HTMLAnchorElement>('#mail'), hint = $('#hint'), bustLink = $<HTMLAnchorElement>('#bustLink');
   const tip = $('#sleighTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again'), endBox = $('#end'), cta = $('#cta');
   const worldCv = $<HTMLCanvasElement>('#worldCv');
   const wg = worldCv.getContext('2d') as CanvasRenderingContext2D;
@@ -98,14 +98,14 @@ async function boot(): Promise<void> {
     const bottom = ridge + 6 * ss;
     lay.bustH = Math.min(bottom - Math.max(vh * 0.2, 120), vw * 0.9);
     lay.bustCy = bottom - lay.bustH / 2;
-    // guirnaldas: no cuelgan sobre el logo ni las pestañas y no llegan a la estrella
+    // guirnaldas: no cuelgan sobre el logo y no llegan a la estrella
     decoBox.style.height = 520 * ss + 'px';
     deco.canvas.style.width = lay.wd + 'px'; deco.canvas.style.height = 520 * ss + 'px';
     const starY = lay.ty + 250 * k;
     const cap = clamp((starY - 6) / ss, 70, 262);
     deco.limit(cap, cap);
     const off = (vw - lay.wd) / 2, pad = 34;
-    zones = (vw >= 760 ? [brand, tabs] : [brand]).map((el) => el.getBoundingClientRect());
+    zones = [brand].map((el) => el.getBoundingClientRect());
     const hit = (ax: number): boolean => { const x = off + ax * ss; return zones.some((r) => x > r.left - pad && x < r.right + pad); };
     const key = zones.map((r) => `${Math.round(r.left)}-${Math.round(r.right)}`).join('|') + `@${Math.round(lay.wd)}`;
     if (key !== skipKey) { skipKey = key; if (deco.skipWhere(hit) && live) deco.show(RM); }
