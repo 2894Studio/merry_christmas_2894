@@ -2,7 +2,7 @@ import { CONFIG, PAGE } from './config';
 import { C } from './theme';
 import { buildSprites, digitPart, PAL, PartSprite, Palette, sampleMask, TONES } from './digits';
 import { DW } from './decor';
-import { StyleId, Tag, rasterPart, grainTile, SILHOUETTE } from './styles';
+import { StyleId, Tag, rasterPart, SILHOUETTE } from './styles';
 
 const { texH: TH, texW: TW } = PAGE;
 /** Franja inferior de la doble página donde vive el suelo. */
@@ -26,9 +26,10 @@ const bar = (g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1
 
 /** Composición de varias piezas del mismo tamaño en un solo sprite. */
 function compose(w: number, h: number, layers: PartSprite[]): PartSprite {
-  const c = document.createElement('canvas'); c.width = Math.ceil(w * 2); c.height = Math.ceil(h * 2);
+  const res = layers.length ? Math.round((layers[0] as PartSprite).c.width / (layers[0] as PartSprite).w) : 2;
+  const c = document.createElement('canvas'); c.width = Math.ceil(w * res); c.height = Math.ceil(h * res);
   const g = c.getContext('2d') as CanvasRenderingContext2D;
-  for (const l of layers) g.drawImage(l.c, 0, 0, w * 2, h * 2);
+  for (const l of layers) g.drawImage(l.c, 0, 0, c.width, c.height);
   return { c, w, h };
 }
 
@@ -42,60 +43,91 @@ const T_LEN = 38, SH_LEN = 44;           // muslo y caña (px de sprite)
 /* anclas dentro del sprite del torso */
 const T_ROOT = { x: 82, y: 66 }, T_SHOULDER = { x: 116, y: 80 }, T_HIP = { x: 50, y: 80 }, T_NECK = { x: 142, y: 24 };
 const T_TAIL = { x: 30, y: 57 };
-const HEAD_PIV = { x: 14, y: 32 }, ANT_PIV = { x: 20, y: 78 };
+const HEAD_PIV = { x: 14, y: 32 }, HEAD_PIV_AV = { x: 14, y: 38 }, ANT_PIV = { x: 20, y: 78 };
 const HALO_R = 3.6;                       // grosor (px) del contorno oscuro del convoy
 const SL_ROOT = { x: 96, y: 108 };
 const SACK_PIV = { x: 50, y: 104 };
 
 function makeParts(style: StyleId): Parts {
-  const digit = style === 'digitos';
+  const digit = style === 'digitos', av = style === 'avatar';
   /** Rasteriza una forma con el estilo activo: dígitos (paleta) o material (resto de estilos). */
-  const rp = (w: number, h: number, draw: Draw, pal: Palette, step: number, glyph: number, tag: Tag, soft = false): PartSprite => digit ? digitPart(w, h, draw, pal, step, glyph, DIG) : rasterPart(style as Exclude<StyleId, 'digitos'>, w, h, draw, tag, soft);
+  const rp = (w: number, h: number, draw: Draw, pal: Palette, step: number, glyph: number, tag: Tag, soft = false): PartSprite => digit ? digitPart(w, h, draw, pal, step, glyph, DIG) : rasterPart(style as Exclude<StyleId, 'digitos'>, w, h, draw, tag, soft, av ? 4 : 2);
   const part = (w: number, h: number, draw: Draw, pal: Palette, tag: Tag, step = 6.2, glyph = 8.6, soft = false): PartSprite => rp(w, h, draw, pal, step, glyph, tag, soft);
-  const torso = part(180, 130, digit ? (g) => {
+  const torsoBase = part(180, 130, digit ? (g) => {
     blob(g, 82, 66, 54, 25); blob(g, 112, 68, 26, 27); blob(g, 50, 64, 26, 25);
     g.lineCap = 'round'; bar(g, 118, 58, 142, 26, 24);
+  } : av ? (g) => {                                                  // avatar: barril redondo y mullido, cuello grueso
+    g.beginPath(); g.moveTo(26, 68); g.bezierCurveTo(16, 40, 46, 26, 84, 28); g.bezierCurveTo(108, 29, 122, 32, 130, 26); g.bezierCurveTo(138, 18, 142, 12, 150, 10);
+    g.lineTo(166, 26); g.bezierCurveTo(166, 42, 162, 52, 160, 62); g.bezierCurveTo(166, 88, 148, 110, 116, 110); g.bezierCurveTo(96, 112, 78, 108, 62, 108); g.bezierCurveTo(34, 108, 24, 94, 26, 68); g.closePath(); g.fill();
   } : (g) => {                                                       // cuerpo con cuello, pecho y grupa más naturales
     g.beginPath(); g.moveTo(26, 62); g.bezierCurveTo(32, 44, 60, 40, 84, 42); g.bezierCurveTo(100, 43, 112, 46, 121, 38); g.bezierCurveTo(129, 30, 134, 20, 143, 12);
     g.lineTo(159, 22); g.bezierCurveTo(154, 36, 150, 48, 147, 62); g.bezierCurveTo(148, 76, 138, 94, 114, 95); g.bezierCurveTo(96, 93, 80, 88, 66, 91);
     g.bezierCurveTo(48, 93, 30, 86, 26, 72); g.closePath(); g.fill();
   }, PAL.cobalt, 'deer');
+  const belly = av ? part(180, 130, (g) => { g.beginPath(); g.moveTo(160, 54); g.bezierCurveTo(166, 88, 148, 110, 116, 110); g.bezierCurveTo(96, 112, 78, 108, 66, 106); g.bezierCurveTo(80, 88, 110, 84, 132, 72); g.bezierCurveTo(146, 64, 152, 58, 160, 54); g.closePath(); g.fill(); }, PAL.cobalt, 'cream') : null;
+  const torsoFull = belly ? compose(180, 130, [torsoBase, belly]) : torsoBase;
   // rabo: pequeño penacho que sale hacia atrás y arriba (pivote en la grupa, abajo a la derecha del sprite) con la punta clara
   const tailD: Draw = (g) => { g.beginPath(); g.moveTo(46, 50); g.bezierCurveTo(32, 54, 16, 44, 9, 22); g.bezierCurveTo(20, 28, 32, 32, 50, 36); g.closePath(); g.fill(); blob(g, 13, 18, 9, 13, 0.55); };
   const tailTip: Draw = (g) => { blob(g, 11, 15, 7.2, 10.5, 0.55); };
-  const tail = compose(60, 60, [rp(60, 60, tailD, PAL.cobalt, 4.4, 6.2, 'deer'), rp(60, 60, tailTip, { body: [C.sky, 1], lit: [C.sky, 1], shade: [C.sky, 0.8] }, 3.6, 5.2, 'white')]);
+  const tail = compose(60, 60, [rp(60, 60, tailD, PAL.cobalt, 4.4, 6.2, 'deer'), rp(60, 60, tailTip, { body: [C.sky, 1], lit: [C.sky, 1], shade: [C.sky, 0.8] }, 3.6, 5.2, av ? 'cream' : 'white')]);
   const headD: Draw = (g) => { blob(g, 32, 30, 19, 14, 0.3); blob(g, 56, 40, 17, 10, 0.28); blob(g, 22, 12, 5.5, 12, -0.5); };
   const head = digit ? part(84, 66, headD, PAL.cobalt, 'deer')
+    : av ? ((): PartSprite => {                                      // avatar: cabeza grande, hocico crema, nariz roja, ojos enormes y orejas
+      const hp = (draw: Draw, tag: Tag): PartSprite => rp(96, 78, (g) => { g.save(); g.translate(0, 6); draw(g); g.restore(); }, PAL.cobalt, 6, 8, tag);
+      return compose(96, 78, [
+        hp((g) => { blob(g, 52, 12, 8, 13, 0.55); }, 'deerFar'),
+        hp((g) => { blob(g, 34, 32, 25, 22, 0.1); blob(g, 20, 14, 9.5, 14.5, -0.55); }, 'deer'),
+        hp((g) => { blob(g, 62, 46, 22, 15, 0.22); }, 'cream'),
+        hp((g) => { blob(g, 20, 15, 5, 9.5, -0.55); }, 'earIn'),
+        hp((g) => { blob(g, 79, 43, 10.5, 9.2, 0.2); }, 'rnose'),
+        hp((g) => { blob(g, 46, 28, 8.6, 9.8, 0.1); }, 'eyeW'),
+        hp((g) => { blob(g, 48.6, 29.6, 4.8, 5.2); }, 'iris'),
+        hp((g) => { blob(g, 49, 30, 2.6, 2.9); }, 'eye'),
+        hp((g) => { blob(g, 50.4, 27.6, 1.5, 1.5); }, 'eyeW'),
+        hp((g) => { g.lineWidth = 2.2; g.lineCap = 'round'; g.beginPath(); g.arc(46, 29, 9.6, Math.PI * 1.12, Math.PI * 1.92); g.stroke(); }, 'eye'),                         // párpado superior
+        hp((g) => { g.lineWidth = 1.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(63, 55); g.quadraticCurveTo(71, 61, 81, 54); g.stroke(); }, 'eye'),            // sonrisa
+        hp((g) => { blob(g, 74, 50, 3.4, 4.2, 0.2); }, 'cheek')
+      ]);
+    })()
     : compose(84, 66, [rp(84, 66, headD, PAL.cobalt, 6, 8, 'deer'), rp(84, 66, (g) => { blob(g, 38, 27, 2.6, 2.6); }, PAL.ink, 6, 8, 'eye'), rp(84, 66, (g) => { blob(g, 70, 44, 3.6, 2.8, 0.28); }, PAL.ink, 6, 8, 'nose')]);
-  const aw = digit ? 1 : 0.72;
+  const aw = digit ? 1 : av ? 1.85 : 0.72;
   const ant = (g: CanvasRenderingContext2D, ox: number, oy: number): void => {
     g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 6.5 * aw; g.beginPath();
     g.moveTo(ANT_PIV.x + ox, ANT_PIV.y + oy); g.bezierCurveTo(8 + ox, 56 + oy, 6 + ox, 34 + oy, 26 + ox, 8 + oy); g.stroke();
     for (const [x0, y0, x1, y1] of [[13, 58, -2, 48], [14, 42, 34, 34], [20, 22, 38, 14], [24, 14, 14, 0]] as const) bar(g, x0 + ox, y0 + oy, x1 + ox, y1 + oy, 5.5 * aw);
   };
-  const antlers = part(70, 86, (g) => { ant(g, 8, 4); }, PAL.cobalt, 'antler', 5.6, 7.8);
+  const antlers = part(84, 100, (g) => { ant(g, 10, av ? 10 : 4); }, PAL.cobalt, 'antler', 5.6, 7.8);
   const thighPath = (g: CanvasRenderingContext2D): void => {
     g.beginPath();
     if (digit) { g.moveTo(3, 3); g.quadraticCurveTo(15, -4, 27, 3); g.lineTo(23, 26); g.quadraticCurveTo(21, 36, 19, 40); g.lineTo(10, 40); g.quadraticCurveTo(7, 30, 4, 18); }
+    else if (av) { g.moveTo(3, 4); g.quadraticCurveTo(15, -5, 27, 4); g.lineTo(23, 26); g.quadraticCurveTo(22, 36, 21, 43); g.quadraticCurveTo(15, 52, 9, 43); g.quadraticCurveTo(8, 34, 5, 20); }
     else { g.moveTo(6, 4); g.quadraticCurveTo(15, -3, 24, 4); g.lineTo(20, 26); g.quadraticCurveTo(19, 36, 19, 43); g.quadraticCurveTo(15, 51, 11, 43); g.quadraticCurveTo(11, 36, 8, 22); }
     g.closePath(); g.fill();
   };
   const shinPath = (g: CanvasRenderingContext2D): void => {
     g.beginPath();
     if (digit) { g.moveTo(3, 0); g.lineTo(15, 0); g.lineTo(14, 34); g.lineTo(17, 44); g.quadraticCurveTo(9, 52, 0, 44); g.lineTo(4, 34); }
+    else if (av) { g.moveTo(2.5, 8); g.quadraticCurveTo(2.5, -1, 10, -1); g.quadraticCurveTo(17.5, -1, 17.5, 8); g.lineTo(14.5, 32); g.lineTo(18.5, 41); g.quadraticCurveTo(10, 51, 1.5, 41); g.lineTo(5.5, 32); }
     else { g.moveTo(5, 7); g.quadraticCurveTo(5, 0, 10, 0); g.quadraticCurveTo(15, 0, 15, 7); g.lineTo(12.5, 34); g.lineTo(15.5, 43); g.quadraticCurveTo(10, 51, 4, 43); g.lineTo(7.5, 34); }
     g.closePath(); g.fill();
   };
-  const thigh = part(30, 52, thighPath, PAL.cobalt, 'deer', 6.2, 8.6, true), shin = part(20, 54, shinPath, PAL.cobalt, 'deer', 6.2, 8.6, true);
-  const thighFar = part(30, 52, thighPath, FAR, 'deerFar', 6.2, 8.6, true), shinFar = part(20, 54, shinPath, FAR, 'deerFar', 6.2, 8.6, true);
+  const hoofOnly: Draw = (g) => { g.save(); g.beginPath(); g.rect(0, 40, 20, 14); g.clip(); shinPath(g); g.restore(); };
+  const leg2 = (draw: Draw, w: number, h: number, tag: Tag, hoof: boolean): PartSprite => {
+    const body = part(w, h, draw, tag === 'deerFar' ? FAR : PAL.cobalt, tag, 6.2, 8.6, true);
+    return hoof ? compose(w, h, [body, part(w, h, hoofOnly, PAL.ink, 'hoof', 6.2, 8.6, true)]) : body;
+  };
+  const thigh = part(30, 52, thighPath, PAL.cobalt, 'deer', 6.2, 8.6, true), shin = leg2(shinPath, 20, 54, 'deer', av);
+  const thighFar = part(30, 52, thighPath, FAR, 'deerFar', 6.2, 8.6, true), shinFar = leg2(shinPath, 20, 54, 'deerFar', av);
 
-  const sleigh = part(196, 126, (g) => {
+  const sleighRun: Draw = (g) => {
     g.lineCap = 'round'; g.lineJoin = 'round';
     g.lineWidth = 7; g.beginPath(); g.moveTo(10, 112); g.lineTo(144, 112); g.bezierCurveTo(168, 112, 182, 98, 178, 78); g.bezierCurveTo(176, 66, 164, 66, 164, 74); g.stroke();
     bar(g, 42, 112, 42, 86, 6); bar(g, 116, 112, 116, 86, 6);
-    g.beginPath(); g.moveTo(16, 38); g.quadraticCurveTo(14, 78, 44, 88); g.lineTo(128, 88); g.quadraticCurveTo(152, 84, 166, 58); g.quadraticCurveTo(170, 44, 160, 30); g.quadraticCurveTo(142, 52, 118, 48); g.quadraticCurveTo(62, 40, 16, 38); g.closePath(); g.fill();
     g.lineWidth = 7; g.beginPath(); g.arc(18, 34, 9, 0, Math.PI * 2); g.stroke();
-  }, PAL.cobalt, 'sleigh', 5.8, 8);
+  };
+  const sleighBody: Draw = (g) => { g.beginPath(); g.moveTo(16, 38); g.quadraticCurveTo(14, 78, 44, 88); g.lineTo(128, 88); g.quadraticCurveTo(152, 84, 166, 58); g.quadraticCurveTo(170, 44, 160, 30); g.quadraticCurveTo(142, 52, 118, 48); g.quadraticCurveTo(62, 40, 16, 38); g.closePath(); g.fill(); };
+  const sleigh = av ? compose(196, 126, [part(196, 126, sleighRun, PAL.cobalt, 'gold', 5.8, 8), part(196, 126, sleighBody, PAL.cobalt, 'sleigh', 5.8, 8)])
+    : part(196, 126, (g) => { sleighRun(g); sleighBody(g); }, PAL.cobalt, 'sleigh', 5.8, 8);
   const sack = part(100, 112, (g) => {
     g.beginPath(); g.moveTo(14, 106); g.quadraticCurveTo(0, 74, 22, 56); g.quadraticCurveTo(26, 40, 40, 38); g.lineTo(62, 38); g.quadraticCurveTo(76, 40, 80, 56); g.quadraticCurveTo(100, 74, 86, 106); g.closePath(); g.fill();
     blob(g, 51, 38, 15, 8);
@@ -124,18 +156,24 @@ function makeParts(style: StyleId): Parts {
   /* Papá Noel (90×130), por piezas para poder animarlo: cuerpo, cabeza (gorro, barba, cara), pompón, ojos y brazo de dos tramos con mano.
      Cada pieza que se mueve lleva un halo oscuro de dígitos para despegarla del saco y del respaldo. */
   const SW = 90, SHT = 130;
-  const coat = (g: CanvasRenderingContext2D): void => { g.beginPath(); g.moveTo(22, 130); g.quadraticCurveTo(20, 80, 32, 72); g.lineTo(58, 72); g.quadraticCurveTo(70, 80, 68, 130); g.closePath(); g.fill(); };
-  const hat = (g: CanvasRenderingContext2D): void => { g.beginPath(); g.moveTo(27, 40); g.lineTo(63, 40); g.quadraticCurveTo(60, 16, 48, 4); g.quadraticCurveTo(68, 0, 80, 26); g.quadraticCurveTo(62, 14, 52, 20); g.closePath(); g.fill(); };
+  const coat = (g: CanvasRenderingContext2D): void => { g.beginPath(); if (av) { g.moveTo(14, 130); g.quadraticCurveTo(8, 84, 26, 72); g.lineTo(64, 72); g.quadraticCurveTo(82, 84, 76, 130); } else { g.moveTo(22, 130); g.quadraticCurveTo(20, 80, 32, 72); g.lineTo(58, 72); g.quadraticCurveTo(70, 80, 68, 130); } g.closePath(); g.fill(); };
+  const hat = (g: CanvasRenderingContext2D): void => { g.beginPath(); g.moveTo(av ? 24 : 27, av ? 42 : 40); g.lineTo(av ? 66 : 63, av ? 42 : 40); g.quadraticCurveTo(60, 16, 48, 4); g.quadraticCurveTo(68, 0, 80, 26); g.quadraticCurveTo(62, 14, 52, 20); g.closePath(); g.fill(); };
   const trim = (g: CanvasRenderingContext2D): void => {
+    if (av) {                                                                       // avatar: ribete mullido, barba enorme, bigote rizado y cejas
+      g.beginPath(); g.roundRect(17, 31, 56, 15, 7.5); g.fill();
+      g.beginPath(); g.moveTo(21, 58); g.quadraticCurveTo(10, 106, 45, 106); g.quadraticCurveTo(80, 106, 69, 58); g.quadraticCurveTo(45, 78, 21, 58); g.fill();
+      blob(g, 34, 62, 12, 6, 0.4); blob(g, 56, 62, 12, 6, -0.4); blob(g, 37, 47.4, 6.8, 2.9, -0.3); blob(g, 53, 47.4, 6.8, 2.9, 0.3);
+      return;
+    }
     g.beginPath(); g.roundRect(22, 36, 46, 12, 6); g.fill();                       // ribete del gorro
     g.beginPath(); g.moveTo(25, 58); g.quadraticCurveTo(17, 98, 45, 98); g.quadraticCurveTo(73, 98, 65, 58); g.quadraticCurveTo(45, 76, 25, 58); g.fill(); // barba
     blob(g, 36, 61, 10, 5.5, 0.35); blob(g, 54, 61, 10, 5.5, -0.35);               // bigote
   };
-  const pomp = (g: CanvasRenderingContext2D): void => { blob(g, 81, 27, 9.5, 9.5); };
-  const face = (g: CanvasRenderingContext2D): void => { blob(g, 45, 53, 16, 14); };
+  const pomp = (g: CanvasRenderingContext2D): void => { if (av) blob(g, 82, 26, 11.5, 11.5); else blob(g, 81, 27, 9.5, 9.5); };
+  const face = (g: CanvasRenderingContext2D): void => { if (av) blob(g, 45, 54, 18, 15); else blob(g, 45, 53, 16, 14); };
   const eyes = (g: CanvasRenderingContext2D): void => { blob(g, 39, 51, 2.8, 2.8); blob(g, 51, 51, 2.8, 2.8); };
-  const lids = (g: CanvasRenderingContext2D): void => { g.fillRect(36, 50.4, 6.5, 1.6); g.fillRect(48, 50.4, 6.5, 1.6); };
-  const belt = (g: CanvasRenderingContext2D): void => { g.fillRect(22, 114, 46, 9); g.fillRect(40, 112, 12, 13); };
+  const lids = (g: CanvasRenderingContext2D): void => { if (av) { g.fillRect(34, 53, 9, 1.8); g.fillRect(48, 53, 9, 1.8); } else { g.fillRect(36, 50.4, 6.5, 1.6); g.fillRect(48, 50.4, 6.5, 1.6); } };
+  const belt = (g: CanvasRenderingContext2D): void => { if (av) g.fillRect(14, 112, 62, 11); else { g.fillRect(22, 114, 46, 9); g.fillRect(40, 112, 12, 13); } };
   const WHITE: Palette = { body: [C.sky, 1], lit: [C.sky, 1], shade: [C.sky, 0.8] };        // barba, ribete, pompón, puño y manopla: lo más claro
   const FACE: Palette = { body: [C.sky, 0.3], lit: [C.sky, 0.42], shade: [C.sky, 0.2] };    // cara: velada, para que la barba y los ojos se lean
   const COAT: Palette = { body: [C.ink, 1], lit: [C.far, 1], shade: [C.hillShade, 1] };       // abrigo y mangas: tono medio, para que barba y puños destaquen
@@ -144,28 +182,39 @@ function makeParts(style: StyleId): Parts {
   /** Forma dilatada unos px: sirve de halo oscuro alrededor de una pieza. */
   const grow = (draw: Draw, r: number): Draw => (g): void => { for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; g.save(); g.translate(Math.cos(a) * r, Math.sin(a) * r); draw(g); g.restore(); } };
   const haloOf = (w: number, h: number, draw: Draw, r = 2.6): PartSprite => digit ? digitPart(w, h, grow(draw, r), HALO, 3.4, 4.6, DIG) : compose(w, h, []);
-  const santa = compose(SW, SHT, [rp(SW, SHT, coat, COAT, 4.4, 6.2, 'coat'), rp(SW, SHT, belt, EYE, 4.2, 6, 'belt')]);
+  const santa = compose(SW, SHT, av ? [
+    rp(SW, SHT, coat, COAT, 4.4, 6.2, 'coat'), rp(SW, SHT, (g) => { g.beginPath(); g.roundRect(39, 72, 12, 58, 4); g.fill(); }, WHITE, 3.6, 5.2, 'white'),
+    rp(SW, SHT, belt, EYE, 4.2, 6, 'belt'), rp(SW, SHT, (g) => { g.beginPath(); g.roundRect(37, 109, 16, 17, 3.5); g.fill(); }, WHITE, 3, 4.6, 'gold'),
+    rp(SW, SHT, (g) => { g.beginPath(); g.roundRect(41.5, 113.5, 7, 8, 1.5); g.fill(); }, EYE, 2.6, 4, 'belt')
+  ] : [rp(SW, SHT, coat, COAT, 4.4, 6.2, 'coat'), rp(SW, SHT, belt, EYE, 4.2, 6, 'belt')]);
   const headAll = (g: CanvasRenderingContext2D): void => { hat(g); trim(g); face(g); };
-  const eraseFrom = (spr: PartSprite, ...draws: Draw[]): void => { const g = spr.c.getContext('2d') as CanvasRenderingContext2D; g.save(); g.scale(2, 2); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; for (const d of draws) d(g); g.restore(); };
+  const eraseFrom = (spr: PartSprite, ...draws: Draw[]): void => { const g = spr.c.getContext('2d') as CanvasRenderingContext2D; g.save(); g.scale(spr.c.width / spr.w, spr.c.height / spr.h); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; for (const d of draws) d(g); g.restore(); };
   const headLayers = rp(SW, SHT, hat, PAL.cobalt, 3.8, 5.4, 'hat');
   const santaHead = compose(SW, SHT, [headLayers]);
   eraseFrom(santaHead, trim, face);                        // lo pálido borra lo de debajo y se dibuja con su tono
   { const g = santaHead.c.getContext('2d') as CanvasRenderingContext2D;
-    g.drawImage(rp(SW, SHT, face, FACE, 3.4, 5, 'skin').c, 0, 0, SW * 2, SHT * 2);
-    g.drawImage(rp(SW, SHT, trim, WHITE, 3.6, 5.2, 'white').c, 0, 0, SW * 2, SHT * 2); }
+    g.drawImage(rp(SW, SHT, face, FACE, 3.4, 5, 'skin').c, 0, 0, santaHead.c.width, santaHead.c.height);
+    if (av) g.drawImage(rp(SW, SHT, (k) => { blob(k, 31.5, 59.5, 6.6, 4.8); blob(k, 58.5, 59.5, 6.6, 4.8); }, WHITE, 3, 4.6, 'cheek').c, 0, 0, santaHead.c.width, santaHead.c.height);
+    g.drawImage(rp(SW, SHT, trim, WHITE, 3.6, 5.2, 'white').c, 0, 0, santaHead.c.width, santaHead.c.height);
+    if (av) g.drawImage(rp(SW, SHT, (k) => { blob(k, 45, 58.5, 6.6, 5.8); }, WHITE, 3, 4.6, 'snose').c, 0, 0, santaHead.c.width, santaHead.c.height); }
   const pompom = compose(SW, SHT, [rp(SW, SHT, pomp, WHITE, 3.4, 5, 'white')]);
-  const eyesOpen = compose(SW, SHT, [rp(SW, SHT, eyes, EYE, 2.4, 3.8, 'eye')]);
+  const eyesOpen = compose(SW, SHT, av ? [
+    rp(SW, SHT, (g) => { blob(g, 38.5, 53, 4.8, 5.4); blob(g, 51.5, 53, 4.8, 5.4); }, WHITE, 2.4, 3.8, 'eyeW'),
+    rp(SW, SHT, (g) => { blob(g, 39.2, 53.8, 3, 3.3); blob(g, 52.2, 53.8, 3, 3.3); }, WHITE, 2.4, 3.8, 'iris'),
+    rp(SW, SHT, (g) => { blob(g, 39.4, 54, 1.6, 1.8); blob(g, 52.4, 54, 1.6, 1.8); }, WHITE, 2.4, 3.8, 'eye'),
+    rp(SW, SHT, (g) => { blob(g, 40.6, 52, 0.95, 0.95); blob(g, 53.6, 52, 0.95, 0.95); }, WHITE, 2.4, 3.8, 'eyeW')
+  ] : [rp(SW, SHT, eyes, EYE, 2.4, 3.8, 'eye')]);
   const eyesShut = compose(SW, SHT, [rp(SW, SHT, lids, EYE, 2.2, 3.4, 'eye')]);
   // brazo: manga con puño blanco, antebrazo y mano (manopla con pulgar); cada tramo con su pivote en (6,9)
-  const upperD: Draw = (g) => { g.lineCap = 'round'; bar(g, 6, 9, 25, 9, 10); };
-  const foreD: Draw = (g) => { g.lineCap = 'round'; bar(g, 6, 9, 22, 9, 8.6); };
-  const cuffD: Draw = (g) => { g.beginPath(); g.roundRect(19, 3, 6, 12, 3); g.fill(); };
-  const handD: Draw = (g) => { blob(g, 11, 10, 6.4, 6.6); blob(g, 8.5, 3.6, 2.8, 4.4, -0.4); };
+  const upperD: Draw = (g) => { g.lineCap = 'round'; bar(g, 6, 9, 25, 9, av ? 12 : 10); };
+  const foreD: Draw = (g) => { g.lineCap = 'round'; bar(g, 6, 9, 22, 9, av ? 10.5 : 8.6); };
+  const cuffD: Draw = (g) => { g.beginPath(); if (av) g.roundRect(17.5, 1.5, 8.5, 15, 4.2); else g.roundRect(19, 3, 6, 12, 3); g.fill(); };
+  const handD: Draw = (g) => { if (av) { blob(g, 11, 10, 7.4, 7.6); blob(g, 8, 3.2, 3.2, 4.8, -0.4); } else { blob(g, 11, 10, 6.4, 6.6); blob(g, 8.5, 3.6, 2.8, 4.4, -0.4); } };
   const upper = compose(32, 18, [rp(32, 18, upperD, COAT, 3.8, 5.4, 'coat')]);
   const fore = compose(32, 18, [rp(32, 18, foreD, COAT, 3.8, 5.4, 'coat'), rp(32, 18, cuffD, WHITE, 3.2, 4.8, 'white')]);
   const hand = compose(22, 20, [rp(22, 20, handD, WHITE, 3.0, 5, 'white')]);
   const halo = { head: haloOf(SW, SHT, headAll, 2.4), upper: haloOf(32, 18, upperD, 2.4), fore: haloOf(32, 18, (g) => { foreD(g); cuffD(g); }, 2.4), hand: haloOf(22, 20, handD, 2.2) };
-  return { torso, tail, head, antlers, thigh, shin, thighFar, shinFar, sleigh, sack, gifts, santa, santaHead, pompom, eyesOpen, eyesShut, upper, fore, hand, halo };
+  return { torso: torsoFull, tail, head, antlers, thigh, shin, thighFar, shinFar, sleigh, sack, gifts, santa, santaHead, pompom, eyesOpen, eyesShut, upper, fore, hand, halo };
 }
 
 /* ───────────────────────── suelo ───────────────────────── */
@@ -214,7 +263,6 @@ export class Scene {
   private P: Parts;
   private style: StyleId = 'digitos';
   private cache = new Map<StyleId, Parts>();
-  private grain: HTMLCanvasElement | null = null;
   private readonly ground: { front: HTMLCanvasElement };
   private readonly dig: HTMLCanvasElement[];
   private live = false;
@@ -241,9 +289,14 @@ export class Scene {
 
   /** Capas auxiliares: el convoy se pinta aparte y se le añade un contorno oscuro (silueta desplazada) para que destaque sobre el árbol claro. */
   private layer = document.createElement('canvas'); private sil = document.createElement('canvas');
+  /** Factor de resolución de los lienzos (2 en los estilos nuevos: más nitidez en pantallas retina). */
+  private sc = 1;
+  private shadows: Array<{ x: number; rx: number }> = [];
+  private setScale(k: number): void {
+    this.sc = k; for (const cv of [this.layer, this.sil, this.canvas]) { cv.width = Math.round(DW * k); cv.height = Math.round(SH * k); }
+  }
   constructor() {
-    this.layer.width = this.sil.width = DW; this.layer.height = this.sil.height = SH;
-    this.canvas = document.createElement('canvas'); this.canvas.width = DW; this.canvas.height = SH;
+    this.canvas = document.createElement('canvas'); this.setScale(1);
     this.g = this.canvas.getContext('2d') as CanvasRenderingContext2D;
     this.P = makeParts('digitos'); this.cache.set('digitos', this.P);
     this.ground = paintGround();
@@ -255,7 +308,7 @@ export class Scene {
     if (s === this.style) return;
     this.style = s;
     let p = this.cache.get(s); if (!p) { p = makeParts(s); this.cache.set(s, p); }
-    this.P = p; this.lastPaint = -1; this.markAll(); this.paint();
+    this.P = p; this.setScale(s === 'digitos' ? 1 : 2); this.lastPaint = -1; this.markAll(); this.paint();
   }
   getStyle(): StyleId { return this.style; }
 
@@ -393,11 +446,12 @@ export class Scene {
 
   private paint(): void {
     const g = this.g;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, DW, SH);
+    const sc = this.sc;
+    g.setTransform(sc, 0, 0, sc, 0, 0); g.clearRect(0, 0, DW, SH);
     g.globalAlpha = this.fade; const rise = (1 - this.fade) * 40;
-    this.minX = 1e9; this.maxX = -1e9;
+    this.minX = 1e9; this.maxX = -1e9; this.shadows = [];
     const lg = this.layer.getContext('2d') as CanvasRenderingContext2D;
-    lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, DW, SH);
+    lg.setTransform(sc, 0, 0, sc, 0, 0); lg.clearRect(0, 0, DW, SH);
     lg.save(); lg.translate(0, -OY + rise);
     if (this.mode === 'run' || this.reduced) this.drawConvoy(lg);
     this.drawGifts(lg);
@@ -406,17 +460,16 @@ export class Scene {
       const bx = Math.max(0, Math.floor(this.minX - 14)), bw = Math.min(DW, Math.ceil(this.maxX + 14)) - bx;
       if (bw > 0) {
         const sg = this.sil.getContext('2d') as CanvasRenderingContext2D;
-        sg.setTransform(1, 0, 0, 1, 0, 0); sg.globalCompositeOperation = 'source-over'; sg.clearRect(bx, 0, bw, SH);
-        sg.drawImage(this.layer, bx, 0, bw, SH, bx, 0, bw, SH); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = SILHOUETTE[this.style][1]; sg.fillRect(bx, 0, bw, SH);
+        sg.setTransform(1, 0, 0, 1, 0, 0); sg.globalCompositeOperation = 'source-over'; sg.clearRect(bx * sc, 0, bw * sc, SH * sc);
+        sg.drawImage(this.layer, bx * sc, 0, bw * sc, SH * sc, bx * sc, 0, bw * sc, SH * sc); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = SILHOUETTE[this.style][1]; sg.fillRect(bx * sc, 0, bw * sc, SH * sc);
         const prevA = g.globalAlpha; g.globalAlpha = prevA * SILHOUETTE[this.style][0];
-        if (SILHOUETTE[this.style][0] > 0) for (const [r, n] of (this.style === 'digitos' ? [[HALO_R, 12], [HALO_R * 0.55, 8], [HALO_R * 1.5, 16]] : [[HALO_R, 10]]) as ReadonlyArray<readonly [number, number]>) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + r; g.drawImage(this.sil, bx, 0, bw, SH, bx + Math.cos(a) * r, Math.sin(a) * r, bw, SH); }
-        if (SILHOUETTE[this.style][0] > 0) g.drawImage(this.sil, bx, 0, bw, SH, bx, 0, bw, SH);
+        if (SILHOUETTE[this.style][0] > 0) for (const [r, n] of (this.style === 'digitos' ? [[HALO_R, 12], [HALO_R * 0.55, 8], [HALO_R * 1.5, 16]] : [[HALO_R, 10]]) as ReadonlyArray<readonly [number, number]>) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + r; g.drawImage(this.sil, bx * sc, 0, bw * sc, SH * sc, bx + Math.cos(a) * r, Math.sin(a) * r, bw, SH); }
+        if (SILHOUETTE[this.style][0] > 0) g.drawImage(this.sil, bx * sc, 0, bw * sc, SH * sc, bx, 0, bw, SH);
         g.globalAlpha = prevA;
-        if (this.style === 'foto') this.photoFx(g, bx, bw);
       }
     }
-    g.drawImage(this.layer, 0, 0);
-    if (this.style === 'foto') this.photoGrain(g);
+    if (this.style !== 'digitos') this.drawShadows(g, rise);
+    g.drawImage(this.layer, 0, 0, DW, SH);
     g.drawImage(this.ground.front, 0, rise);
     g.save(); g.translate(0, -OY + rise); this.drawPuffs(g); g.restore();
     g.globalAlpha = 1;
@@ -425,44 +478,15 @@ export class Scene {
     this.pMinX = this.minX; this.pMaxX = this.maxX;
   }
 
-  /** Foto: haces de luz volumétrica detrás del convoy. */
-  private photoFx(g: CanvasRenderingContext2D, bx: number, bw: number): void {
-    if (!this.beam) this.beam = document.createElement('canvas');
-    const K = 8, sw = Math.max(2, Math.ceil(bw / K)), sh = Math.ceil(SH / K), bm = this.beam;
-    bm.width = sw; bm.height = sh;
-    const b = bm.getContext('2d') as CanvasRenderingContext2D;
-    for (const [a0, a1, b0, b1, al] of [[0.04, 0.2, 0.55, 0.3, 0.26], [0.3, 0.4, 0.95, 0.7, 0.16], [-0.1, 0.0, 0.32, 0.1, 0.12]] as const) {
-      const gr = b.createLinearGradient(0, 0, 0, sh); gr.addColorStop(0, `rgba(205,226,255,${al})`); gr.addColorStop(0.75, `rgba(205,226,255,${al * 0.25})`); gr.addColorStop(1, 'rgba(205,226,255,0)');
-      b.fillStyle = gr; b.beginPath(); b.moveTo(sw * a0, 0); b.lineTo(sw * a1, 0); b.lineTo(sw * b0, sh); b.lineTo(sw * b1, sh); b.closePath(); b.fill();
+  /** Sombras suaves de contacto bajo los renos y el trineo (estilos con volumen). */
+  private drawShadows(g: CanvasRenderingContext2D, rise: number): void {
+    for (const s of this.shadows) {
+      const y = groundY(s.x) - OY + rise + 2;
+      g.save(); g.translate(s.x, y); g.scale(1, 0.14);
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, s.rx); gr.addColorStop(0, 'rgba(3,21,107,0.5)'); gr.addColorStop(1, 'rgba(3,21,107,0)');
+      g.globalAlpha *= 1; g.fillStyle = gr; g.beginPath(); g.arc(0, 0, s.rx, 0, Math.PI * 2); g.fill(); g.restore();
     }
-    b.globalCompositeOperation = 'destination-in';                    // se desvanecen en los bordes de la franja
-    const hx = b.createLinearGradient(0, 0, sw, 0); hx.addColorStop(0, 'rgba(0,0,0,0)'); hx.addColorStop(0.28, '#000'); hx.addColorStop(0.72, '#000'); hx.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = hx; b.fillRect(0, 0, sw, sh);
-    const hy = b.createLinearGradient(0, 0, 0, sh); hy.addColorStop(0, 'rgba(0,0,0,0)'); hy.addColorStop(0.3, '#000'); hy.addColorStop(1, '#000'); b.fillStyle = hy; b.fillRect(0, 0, sw, sh);
-    g.save(); g.globalCompositeOperation = 'lighter'; g.imageSmoothingEnabled = true; g.drawImage(bm, 0, 0, sw, sh, bx, 0, bw, SH); g.restore();
   }
-  /** Foto: resplandor suave (bloom) en las luces y grano de película animado solo sobre el convoy. */
-  private photoGrain(g: CanvasRenderingContext2D): void {
-    if (this.minX >= this.maxX) return;
-    const bx = Math.max(0, Math.floor(this.minX - 14)), bw = Math.min(DW, Math.ceil(this.maxX + 14)) - bx;
-    if (bw <= 0) return;
-    if (!this.fx) { this.fx = document.createElement('canvas'); this.fx.width = DW; this.fx.height = SH; this.small = document.createElement('canvas'); }
-    const sm = this.small as HTMLCanvasElement, sw = Math.max(2, Math.ceil(bw / 7)), sh = Math.ceil(SH / 7);
-    sm.width = sw; sm.height = sh;
-    const sg = sm.getContext('2d') as CanvasRenderingContext2D; sg.imageSmoothingEnabled = true;
-    sg.drawImage(this.layer, bx, 0, bw, SH, 0, 0, sw, sh);
-    const prev = g.globalAlpha;
-    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = prev * 0.42; g.imageSmoothingEnabled = true; g.drawImage(sm, 0, 0, sw, sh, bx, 0, bw, SH); g.restore();
-    if (!this.grain) this.grain = grainTile();
-    const fg = this.fx.getContext('2d') as CanvasRenderingContext2D;
-    fg.setTransform(1, 0, 0, 1, 0, 0); fg.globalCompositeOperation = 'source-over'; fg.clearRect(bx, 0, bw, SH);
-    const pat = fg.createPattern(this.grain, 'repeat') as CanvasPattern;
-    const ox = Math.floor(Math.random() * 192), oy = Math.floor(Math.random() * 192);
-    fg.save(); fg.translate(-ox, -oy); fg.fillStyle = pat; fg.fillRect(bx + ox, oy, bw, SH); fg.restore();
-    fg.globalCompositeOperation = 'destination-in'; fg.drawImage(this.layer, bx, 0, bw, SH, bx, 0, bw, SH); fg.globalCompositeOperation = 'source-over';
-    g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = prev * 0.55; g.drawImage(this.fx, bx, 0, bw, SH, bx, 0, bw, SH); g.restore();
-  }
-  private beam: HTMLCanvasElement | null = null; private fx: HTMLCanvasElement | null = null; private small: HTMLCanvasElement | null = null;
-
   private note(x0: number, x1: number): void { if (x0 < this.minX) this.minX = x0; if (x1 > this.maxX) this.maxX = x1; }
 
   private drawConvoy(g: CanvasRenderingContext2D): void {
@@ -474,10 +498,8 @@ export class Scene {
     if (this.reduced) { this.box.on = false; }
     // arneses (bajo los renos)
     const gy = (x: number): number => groundY(x);
-    const dof = this.style === 'foto' && 'filter' in g;               // foto: el reno de cabeza queda fuera de foco
-    if (dof) g.filter = 'blur(1.7px)';
+    this.shadows.push({ x: xs[0] as number, rx: 125 }, { x: xs[1] as number, rx: 125 }, { x: xs[2] as number, rx: 175 });
     this.reindeer(g, xs[0] as number, phi, 0);
-    if (dof) g.filter = 'none';
     this.reindeer(g, xs[1] as number, phi, 0.27);
     // trineo
     const sx = xs[2] as number, sp = slopeAt(sx);
@@ -512,7 +534,7 @@ export class Scene {
 
   private line(g: CanvasRenderingContext2D, a: { x: number; y: number }, b: { x: number; y: number }, sag = 12): void {
     if (this.style !== 'digitos') {
-      const cfg: Record<string, [string, number]> = { dibujo: ['#03156B', 2.2], realista: ['#2A1A10', 1.6], foto: ['#0B1F78', 1.4], cristal: ['rgba(255,255,255,0.75)', 1.4] };
+      const cfg: Record<string, [string, number]> = { dibujo: ['#03156B', 2.2], realista: ['#2A1A10', 1.6], avatar: ['#3A2218', 1.8] };
       const [col, lw] = cfg[this.style] as [string, number];
       g.save(); g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round'; g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 + sag, b.x, b.y); g.stroke(); g.restore();
       return;
@@ -571,7 +593,7 @@ export class Scene {
     g.save(); g.translate(0, 0); g.rotate(-0.03 * Math.sin(2 * pr + 2));
     this.img(g, P.antlers, ANT_PIV.x + 6, ANT_PIV.y - 6); g.restore();
     if (nat) g.rotate(-0.05 * Math.sin(2 * pr + 1.5));            // la cabeza llega con un pequeño retardo sobre el cuello
-    this.img(g, P.head, HEAD_PIV.x, HEAD_PIV.y); g.restore();
+    { const hp = this.style === 'avatar' ? HEAD_PIV_AV : HEAD_PIV; this.img(g, P.head, hp.x, hp.y); } g.restore();
     for (const l of legs) if (!l.L.far) leg(l);
     g.restore();
     this.note(x - 240, x + 240);

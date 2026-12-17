@@ -32,14 +32,13 @@ Abre `index.html` en el navegador (ya incluido compilado).
 
 ## Rama `exploracion-trineo`
 
-Exploración de estilos visuales para el trineo y los renos (el árbol, el suelo y el juego no cambian). Selector arriba a la derecha (abajo del logo en móvil) o `?estilo=`:
+Exploración de estilos visuales para el trineo y los renos (el árbol, el suelo y el juego no cambian). Selector arriba a la derecha (bajo el logo en móvil) o `?estilo=`:
 
 | `?estilo=` | Idea |
 |---|---|
 | `digitos` (por defecto) | El estilo actual de la web: todo hecho con 2894. |
 | `dibujo` | Ilustración plana con contorno marino, sombras en tres tonos y trama. |
 | `realista` | Volumen con luz y textura (pelo, tela de saco, laca del trineo) y colores naturales. |
-| `foto` | Efecto fotográfico en código: dúo-tono cobalt, grano de película animado, bloom, haces de luz y reno de cabeza fuera de foco. |
-| `cristal` | Siluetas de vidrio esmerilado con bordes brillantes y reflejos. |
+| `avatar` | Estilo «avatar 3D» tipo película de animación: formas redondas y mullidas, ojos grandes, nariz roja, pelo y ribete esponjosos, luz envolvente con dispersión cálida, reflejo del cielo cobalt y sombras de contacto. Renderizado a 4× por pieza y lienzo a 2×. |
 
-`src/styles.ts` rasteriza las mismas formas con cada estilo (mapa de alturas → normales → luz) y define los materiales; `makeParts(style)` en `src/scene.ts` genera las piezas la primera vez que se elige un estilo.
+`src/styles.ts` rasteriza las formas con cada estilo (mapa de alturas → normales → luz) y define los materiales; `makeParts(style)` en `src/scene.ts` genera las piezas (con formas propias en `avatar`) la primera vez que se elige un estilo. Al llegar a 5 regalos, estalla una lluvia de regalos desde el trineo.
