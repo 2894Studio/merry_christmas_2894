@@ -13,7 +13,12 @@ const rand = (a: number, b: number): number => a + Math.random() * (b - a);
 const clamp = (x: number, a: number, b: number): number => Math.min(b, Math.max(a, x));
 
 /** Suelo (y de página) en x de doble página. */
-export const groundY = (x: number): number => 1272 + 17 * Math.sin(0.0046 * x + 0.8) + 8 * Math.sin(0.0125 * x + 2);
+let FLAT = false;
+/** Suelo plano (para el diorama: el convoy se pinta sobre una tira y se curva después sobre un anillo). */
+export const setFlatGround = (v: boolean): void => { FLAT = v; };
+export const groundY = (x: number): number => FLAT ? 1272 : 1272 + 17 * Math.sin(0.0046 * x + 0.8) + 8 * Math.sin(0.0125 * x + 2);
+/** Tira del convoy en modo órbita: posición de la cabeza, separación entre las tres piezas y y del suelo dentro del canvas. */
+export const ORBIT = { lead: 1100, sleigh: -750, x0: 60, x1: 1370, floor: 1272 - OY };
 const slopeAt = (x: number): number => Math.atan2(groundY(x + 14) - groundY(x - 14), 28);
 
 const FAR: Palette = { body: [C.far, 1], lit: [C.far, 0.7], shade: [C.hillShade, 0.9] };
@@ -159,7 +164,7 @@ export class Scene {
   readonly canvas: HTMLCanvasElement;
   private readonly g: CanvasRenderingContext2D;
   private readonly P: Parts;
-  private readonly ground: { front: HTMLCanvasElement };
+  private readonly ground: { front: HTMLCanvasElement } | null;
   private readonly dig: HTMLCanvasElement[];
   private live = false;
   private reduced = false;
@@ -183,12 +188,30 @@ export class Scene {
   /** Regalos soltados desde que se abrió (para pruebas). */
   dropped = 0;
 
-  constructor() {
+  /** Modo órbita: el convoy corre en el sitio (la tira se curva fuera) y no hay suelo propio. */
+  private orbiting = false;
+  /** Velocidad de carrera actual (px de tira por segundo), para sincronizar el giro alrededor del árbol. */
+  speed = 0;
+
+  constructor(bare = false) {
     this.canvas = document.createElement('canvas'); this.canvas.width = DW; this.canvas.height = SH;
     this.g = this.canvas.getContext('2d') as CanvasRenderingContext2D;
     this.P = makeParts();
-    this.ground = paintGround();
+    this.ground = bare ? null : paintGround();
     this.dig = buildSprites(DIG);
+  }
+
+  /** Pone el convoy a correr en el sitio, para el diorama. */
+  startOrbit(reduced: boolean): void {
+    this.orbiting = true; this.reduced = reduced; this.live = true; this.leaving = false; this.t = 0; this.fade = reduced ? 1 : 0;
+    this.mode = reduced ? 'pause' : 'run'; this.dir = 1; this.lead = ORBIT.lead; this.dist = 0; this.mt = 0; this.gifts = []; this.puffs = []; this.lastPaint = -1;
+    this.markAll(); this.paint();
+  }
+
+  /** Dibuja un regalo (sprite del convoy) centrado en (0,0) del contexto. */
+  drawGift(g: CanvasRenderingContext2D, design: number, scale: number): void {
+    const p = this.P.gifts[design % 3] as PartSprite;
+    g.save(); g.scale(scale, scale); g.drawImage(p.c, -20, -22, p.w, p.h); g.restore();
   }
 
   /** Se retira con un fundido (al cerrar la tarjeta). */
@@ -229,7 +252,9 @@ export class Scene {
     else if (this.fade < 1) this.fade = Math.min(1, this.fade + dt / 0.9);
     this.hop = Math.max(0, this.hop - dt * 3.2); this.squash = Math.max(0, this.squash - dt * 2.6);
     // carrera
-    if (!this.reduced) {
+    if (this.orbiting) {
+      if (!this.reduced) { const v = 350 * (0.35 + 0.65 * Math.min(1, this.runT() / 1.2)); this.speed = v; this.dist += v * dt; this.mt += dt; }
+    } else if (!this.reduced) {
       if (this.mode === 'wait') { this.wait -= dt; if (this.wait <= 0) { this.mode = 'run'; this.dir = 1; this.lead = -60; } }
       else if (this.mode === 'run') {
         const v = 350 * (0.35 + 0.65 * Math.min(1, this.runT() / 1.2));
@@ -281,7 +306,7 @@ export class Scene {
     if (this.mode === 'run' || this.reduced) this.drawConvoy(g);
     this.drawGifts(g);
     g.restore();
-    g.drawImage(this.ground.front, 0, rise);
+    if (this.ground) g.drawImage(this.ground.front, 0, rise);
     g.save(); g.translate(0, -OY + rise); this.drawPuffs(g); g.restore();
     g.globalAlpha = 1;
     const x0 = Math.min(this.minX, this.pMinX), x1 = Math.max(this.maxX, this.pMaxX);

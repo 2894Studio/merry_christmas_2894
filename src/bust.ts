@@ -17,6 +17,8 @@ export class BackBust {
   private ptr: { x: number; y: number } | null = null;
   private tx = 0; private ty = 0; private cx = 0; private cy = 0;
   ready = false;
+  /** opacidad extra (0..1) impuesta desde fuera */
+  alphaMul = 1;
   private mode: 'idle' | 'burst' | 'reform' = 'idle'; private t0 = 0; private fade = 1;
 
   constructor(private mx: number, private my: number, private width: number, private alpha = 0.8) {}
@@ -104,7 +106,7 @@ export class BackBust {
     if (!this.ready) return;
     const cell = this.width / COLS, x0 = this.mx - this.width / 2, y0 = this.my - (cell * this.rows) / 2;
     const sx = this.cx * SHIFT * this.width, sy = this.cy * SHIFT * this.width * 0.6;
-    g.save(); g.globalAlpha = this.alpha * this.fade; g.fillStyle = '#fff'; g.beginPath();
+    g.save(); g.globalAlpha = this.alpha * this.fade * this.alphaMul; g.fillStyle = '#fff'; g.beginPath();
     for (let k = 0; k < this.dots.length; k++) {
       const p = this.dots[k]; if (!p) continue;
       const x = x0 + (p.x + 0.5) * cell + sx * p.d + (this.ox[k] ?? 0), y = y0 + (p.y + 0.5) * cell + sy * p.d + (this.oy[k] ?? 0), r = p.r * cell * 0.5;

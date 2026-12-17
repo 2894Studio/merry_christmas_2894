@@ -119,6 +119,8 @@ interface Rope {
   x0: number; x1: number;
   /** Excluida por el diseño (p. ej. cae sobre el logo): no cuelga. */
   skip?: boolean;
+  /** Visibilidad (0..1) impuesta desde fuera (diorama: cuerdas que giran con la escena). */
+  vis?: number;
 }
 
 /**
@@ -216,6 +218,15 @@ export class HangingDecor {
     let changed = false;
     for (const r of this.ropes) { const s = pred(r.ax); if (s !== !!r.skip) { r.skip = s; changed = true; if (s) { r.mode = 'gone'; r.f = 0; } } }
     return changed;
+  }
+
+  get ropeCount(): number { return this.ropes.length; }
+
+  /** Mueve el ancla de una cuerda (la cadena se balancea sola) y fija su visibilidad. Devuelve true si se movió. */
+  setAnchor(i: number, ax: number, vis: number): void {
+    const r = this.ropes[i]; if (!r) return;
+    if (Math.abs(r.ax - ax) > 0.01) { r.ax = ax; this.wake(); }
+    if (Math.abs((r.vis ?? 1) - vis) > 0.004) { r.vis = vis; this.wake(); }
   }
 
   /** Se recogen hacia el borde (el hilo se enrolla y el adorno sube). */
@@ -401,7 +412,8 @@ export class HangingDecor {
     let dl = false, dr = false;
     for (const r of this.ropes) {
       if (r.mode === 'wait' || r.mode === 'gone') continue;
-      const i0 = this.ropes.indexOf(r);
+      const i0 = this.ropes.indexOf(r), va = r.vis ?? 1;
+      if (va <= 0.01) continue;
       // hilo de dígitos a lo largo de la cadena
       let dist = 0, next = 0, k = 0, minX = 1e9, maxX = -1e9;
       for (let i = 0; i < N - 1; i++) {
@@ -413,12 +425,12 @@ export class HangingDecor {
           if (py < -8) continue;
           const ink = k % 4 === 0;
           const spr = this.dig[(((k + i0) % 4) * TONES.length) + (ink ? 2 : 0)] as HTMLCanvasElement;
-          g.globalAlpha = ink ? 0.7 : 1; g.drawImage(spr, px - 6.6, py - 6.6, 13.2, 13.2);
+          g.globalAlpha = (ink ? 0.7 : 1) * va; g.drawImage(spr, px - 6.6, py - 6.6, 13.2, 13.2);
           if (px < minX) minX = px; if (px > maxX) maxX = px;
         }
         dist += sl;
       }
-      g.globalAlpha = 1;
+      g.globalAlpha = va;
       const bx = r.x[N - 1] as number, by = r.y[N - 1] as number;
       g.save(); g.translate(bx, by); g.rotate(-r.th);
       if (r.kind === 'ball' && r.spr) g.drawImage(r.spr.c, -r.spr.ax, -r.spr.ay, r.spr.w, r.spr.h);

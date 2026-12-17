@@ -28,6 +28,8 @@ interface Glyph {
 
 export interface DigitTreeOptions {
   digits: string; width: number; height: number; fontFamily: string; reduced: boolean;
+  /** Árbol como volumen: giro completo (`spin`), cara trasera y orden por profundidad. */
+  volume?: boolean;
 }
 
 const FS = 18;            // tamaño de letra (px de textura lógica)
@@ -37,6 +39,7 @@ const STEP = 1 / 120;     // paso fijo de la simulación
 const K_SPRING = 90, K_ROT = 80, C_ROT = 6;
 const REACH = 96;          // radio del soplo del cursor
 const U = FS / 15;       // escala de las separaciones de los adornos
+const ZM = 420, NB = 56;  // modo volumen: rango de profundidades y cubos del orden por profundidad
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -75,6 +78,10 @@ export class DigitTree {
   private time = 0;
   /** giro del árbol sobre su eje vertical (rad), con muelle y amortiguación */
   yaw = 0; private yawV = 0;
+  /** giro absoluto (rad) impuesto desde fuera (modo volumen): se suma al vaivén de `yaw` */
+  spin = 0;
+  /** multiplicador de opacidad de todo el árbol */
+  alphaMul = 1;
   private cx = 0;
   private starY = 0;
   private readonly ptr = { x: 0, y: 0, vx: 0, vy: 0, on: false, seen: false, t: 0 };
@@ -388,6 +395,14 @@ export class DigitTree {
     };
   }
 
+  /** Proyección de un dígito: x en pantalla y profundidad (>0 = hacia el espectador). `back`: copia de la cara trasera. */
+  private proj(g: Glyph, c: number, s: number, back: boolean): { px: number; zr: number } {
+    const dx = g.x - this.cx;
+    if (this.o.volume && (g.role === 'star' || g.role === 'ray')) return { px: this.cx + dx, zr: ZM };   // la estrella mira siempre al espectador
+    const z = back ? -g.z : g.z;
+    return { px: this.cx + dx * c + z * s, zr: z * c - dx * s };
+  }
+
   /* ---------- Entrada ---------- */
   contains(x: number, y: number): boolean {
     const b = this.bounds; return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
@@ -409,15 +424,25 @@ export class DigitTree {
 
   /** Onda expansiva (clic o toque). */
   shockwave(x: number, y: number, strength = 460): void {
-    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
-    this.yawV += clamp((x - this.cx) / 300, -1, 1) * -2.4 || 1.6; // pequeño giro al hacer clic
+    const th = this.yaw + this.spin, cy = Math.cos(th), sy = Math.sin(th);
+    if (!this.o.volume) this.yawV += clamp((x - this.cx) / 300, -1, 1) * -2.4 || 1.6; // pequeño giro al hacer clic
+    const sgn = cy < 0 && this.o.volume ? -1 : 1;
     for (const g of this.glyphs) {
-      const dx = this.cx + (g.x - this.cx) * cy + g.z * sy - x, dy = g.y - y, d = Math.hypot(dx, dy) || 1;
+      const pj = this.visible(g, cy, sy);
+      const dx = pj - x, dy = g.y - y, d = Math.hypot(dx, dy) || 1;
       const f = strength * Math.exp(-d / 260) * (0.2 + 0.8 * Math.min(g.flex, 1));
-      g.vx += (dx / d) * f; g.vy += (dy / d) * f; g.hot = Math.max(g.hot, Math.exp(-d / 200));
+      g.vx += (dx / d) * f * sgn; g.vy += (dy / d) * f; g.hot = Math.max(g.hot, Math.exp(-d / 200));
       g.w += (Math.random() - 0.5) * 0.008 * f;
     }
     this.active = true;
+  }
+
+  /** x en pantalla de la copia visible del dígito (la más cercana al espectador). */
+  private visible(g: Glyph, c: number, s: number): number {
+    const f = this.proj(g, c, s, false);
+    if (!this.o.volume || g.z <= 0.5) return f.px;
+    const b = this.proj(g, c, s, true);
+    return b.zr > f.zr ? b.px : f.px;
   }
 
   toggleLights(): boolean { this.lightsOn = !this.lightsOn; return this.lightsOn; }
@@ -445,7 +470,8 @@ export class DigitTree {
     const follow = p.on ? clamp((p.x - this.cx) / 380, -1, 1) * 0.21 : 0;
     this.yawV += (16 * (idle + follow - this.yaw) - 5.6 * this.yawV) * h;
     this.yaw += this.yawV * h;
-    const cyaw = Math.cos(this.yaw), syaw = Math.sin(this.yaw);
+    const th = this.yaw + this.spin, cyaw = Math.cos(th), syaw = Math.sin(th);
+    const sgn = cyaw < 0 && this.o.volume ? -1 : 1;
     const pvx = clamp(p.vx, -800, 800), pvy = clamp(p.vy, -800, 800);
     for (const g of gs) {
       const hx = g.hx + (breathe ? Math.sin(this.time * 1.1 + g.phase) * breathe * (0.4 + g.flex) : 0);
@@ -459,12 +485,12 @@ export class DigitTree {
       let aw = K_ROT * (lean - g.a) - C_ROT * g.w;
 
       if (p.on) {
-        const dx = this.cx + (g.x - this.cx) * cyaw + g.z * syaw - p.x, dy = g.y - p.y, d2 = dx * dx + dy * dy;
+        const dx = this.visible(g, cyaw, syaw) - p.x, dy = g.y - p.y, d2 = dx * dx + dy * dy;
         if (d2 < REACH * REACH) {
           const d = Math.sqrt(d2) || 0.0001, q = 1 - d / REACH, fs = q * q;
           const k = fs * (0.5 + 0.5 * Math.min(g.flex, 1));
           // separa suavemente el follaje y lo arrastra en la dirección del cursor (como acariciarlo)
-          ax += (dx / d) * 3200 * k + 12 * k * (pvx - g.vx);
+          ax += sgn * ((dx / d) * 3200 * k + 12 * k * (pvx - sgn * g.vx));
           ay += (dy / d) * 3200 * k + 12 * k * (pvy - g.vy);
           g.hot = Math.max(g.hot, fs);
         }
@@ -520,14 +546,15 @@ export class DigitTree {
     if (lv > 0.05) {
       ctx.globalCompositeOperation = 'lighter';
       const s = 230 * S * (reduced ? 1 : 0.95 + 0.05 * Math.sin(tSec * 2.2));
-      ctx.globalAlpha = 0.4 * lv;
+      ctx.globalAlpha = 0.4 * lv * this.alphaMul;
       ctx.drawImage(this.glowSprite(), this.cx * S - s / 2, this.starY * S - s / 2, s, s);
       ctx.globalCompositeOperation = 'source-over';
     }
     const half = (FS * 1.4 * 3) / 2;
     const base = S / 3; // el sprite se dibujó ×3
-    const cyw = Math.cos(this.yaw), syw = Math.sin(this.yaw), cxx = this.cx;
+    const th = this.yaw + this.spin, cyw = Math.cos(th), syw = Math.sin(th), cxx = this.cx;
     let n = 0;
+    if (this.o.volume) { this.drawVolume(ctx, tSec, S, lv, cyw, syw, half, base); return; }
     for (const g of this.glyphs) {
       let alpha = g.alpha, glowA = 0;
       if (g.role === 'garland') {
@@ -555,6 +582,77 @@ export class DigitTree {
         ctx.globalAlpha = glowA * 0.6;
         const gs = (22 + 18 * g.hot) * S;
         ctx.drawImage(this.glowSprite(), -gs / 2, -gs / 2, gs, gs);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    }
+    ctx.restore();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+  }
+
+  /** Opacidad y brillo propios de cada dígito (guirnaldas que corren, destellos, estrella, contacto del cursor). */
+  private glyphLook(g: Glyph, tSec: number, lv: number): { alpha: number; glow: number } {
+    const reduced = this.o.reduced;
+    let alpha = g.alpha, glowA = 0;
+    if (g.role === 'garland') {
+      const chase = reduced ? 0.75 : 0.5 + 0.5 * Math.sin(g.u * 26 - tSec * 3.2 + g.garland * 1.7);
+      alpha = 0.3 + 0.7 * lv * (0.45 + 0.55 * chase); glowA = lv * chase * 0.5;
+    } else if (g.role === 'spark') {
+      const tw = reduced ? 0.8 : 0.5 + 0.5 * Math.sin(tSec * g.speed + g.phase);
+      alpha = 0.25 + 0.75 * lv * tw; glowA = lv * tw * 0.45;
+    } else if (g.role === 'star' || g.role === 'ray') {
+      const tw = reduced ? 1 : 0.8 + 0.2 * Math.sin(tSec * g.speed + g.phase);
+      alpha = g.alpha * (0.5 + 0.5 * lv) * tw;
+    }
+    if (g.hot > 0.03 && g.role !== 'garland') alpha += g.hot * 0.6;
+    if (g.hot > 0.25) glowA = Math.max(glowA, (g.hot - 0.2) * 1.4);
+    return { alpha, glow: glowA };
+  }
+
+  private order = new Int32Array(0);
+  private okey = new Int16Array(0);
+  private oz = new Float32Array(0);
+  private opx = new Float32Array(0);
+
+  /** Dibujo como volumen: cada dígito del follaje se pinta dos veces (cara delantera y trasera del cono), de atrás adelante. */
+  private drawVolume(ctx: CanvasRenderingContext2D, tSec: number, S: number, lv: number, c: number, s: number, half: number, base: number): void {
+    const gs = this.glyphs, n = gs.length, cap = n * 2;
+    if (this.order.length < cap) { this.order = new Int32Array(cap); this.okey = new Int16Array(cap); this.oz = new Float32Array(cap); this.opx = new Float32Array(cap); }
+    const counts = new Int32Array(NB + 1);
+    let m = 0;
+    for (let i = 0; i < n; i++) {
+      const g = gs[i] as Glyph;
+      for (let b = 0; b < 2; b++) {
+        if (b === 1 && g.z <= 0.5) break;
+        const pj = this.proj(g, c, s, b === 1);
+        const k = clamp(Math.floor(((pj.zr + ZM) / (2 * ZM)) * NB), 0, NB - 1);
+        this.order[m] = i * 2 + b; this.okey[m] = k; this.oz[m] = pj.zr; this.opx[m] = pj.px; counts[k + 1]!++;
+        m++;
+      }
+    }
+    for (let k = 0; k < NB; k++) counts[k + 1] = (counts[k + 1] as number) + (counts[k] as number);
+    const sorted = new Int32Array(m);
+    for (let j = 0; j < m; j++) { const k = this.okey[j] as number; sorted[counts[k] as number] = j; counts[k] = (counts[k] as number) + 1; }
+    let cnt = 0;
+    const am = this.alphaMul;
+    for (let q = 0; q < m; q++) {
+      const j = sorted[q] as number, code = this.order[j] as number, g = gs[code >> 1] as Glyph, back = (code & 1) === 1;
+      const zr = this.oz[j] as number, px = this.opx[j] as number;
+      const look = this.glyphLook(g, tSec, lv);
+      const billboard = g.role === 'star' || g.role === 'ray';
+      // el follaje lejano se oscurece un poco (la cara trasera aún más)
+      const depth = billboard ? 1 : 0.58 + 0.42 * clamp((zr / 320 + 1) / 2, 0, 1);
+      const alpha = look.alpha * depth * (back ? 0.78 : 1) * am;
+      ctx.globalAlpha = clamp(alpha, 0, 1);
+      const sc = g.s * base * (1 + 0.45 * g.hot) * (1 + (billboard ? 0 : zr) * 0.00045), cc = Math.cos(g.a) * sc, ss = Math.sin(g.a) * sc;
+      ctx.setTransform(cc, ss, -ss, cc, px * S, g.y * S);
+      ctx.drawImage(this.sprite(g.ch, g.hot > 0.4 ? COL_WHITE : g.col), -half, -half);
+      if (look.glow > 0.04 && !back && (++cnt & 1) === 0) {
+        ctx.setTransform(1, 0, 0, 1, px * S, g.y * S);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = clamp(look.glow * 0.6 * am * depth, 0, 1);
+        const gz = (22 + 18 * g.hot) * S;
+        ctx.drawImage(this.glowSprite(), -gz / 2, -gz / 2, gz, gz);
         ctx.globalCompositeOperation = 'source-over';
       }
     }
