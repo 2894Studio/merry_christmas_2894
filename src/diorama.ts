@@ -2,7 +2,7 @@ import { CONFIG, FONT_FAMILY, PAGE } from './config';
 import { Snow } from './snow';
 import { DigitTree } from './digitTree';
 import { HangingDecor, DW } from './decor';
-import { Scene, SH, ORBIT, setFlatGround } from './scene';
+import { Scene, SH, ORBIT, setFlatGround, groundY } from './scene';
 import { glowCanvas } from './clasp';
 import { BackBust } from './bust';
 import { buildSprites } from './digits';
@@ -10,10 +10,11 @@ import { buildSprites } from './digits';
 /* Diorama 3D a pantalla completa: toda la escena gira 360° al arrastrar (ratón o dedo, con inercia).
    El árbol es un volumen (cara delantera y trasera), el suelo es una isla redonda de dígitos, el trineo con los renos
    da vueltas alrededor del árbol y, por detrás, aparece el busto de 2894_ con el correo.
-   Versión A: logo, pestañas, nieve y guirnaldas fijos. Versión B: las guirnaldas giran con la escena. */
+   Versión A: isla redonda con el convoy en órbita. Versión B (modo plano, `__FLAT__`): sin isla; el árbol gira sobre la montaña de
+   dígitos y el trineo recorre la montaña como en la experiencia. En las dos, logo, pestañas, nieve y guirnaldas fijos. */
 
-declare const __GARLAND_ROT__: boolean | undefined;
-const ROT_GARLANDS = typeof __GARLAND_ROT__ !== 'undefined' && __GARLAND_ROT__;
+declare const __FLAT__: boolean | undefined;
+const FLAT = typeof __FLAT__ !== 'undefined' && __FLAT__;
 
 const { texW: TW, texH: TH } = PAGE;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -24,6 +25,7 @@ const TREE_TOP = 232, TREE_BASE = 1196;     // extremos del árbol (estrella y b
 const MIN_W = 1100;                         // ancho mínimo al que se muestran las guirnaldas (canvas de 2048)
 const TILT = 0.2;                           // inclinación de la isla vista desde arriba (alto/ancho de la elipse)
 const TAU = Math.PI * 2;
+const OY = TH - SH;                         // modo plano: la franja de la montaña cubre y ∈ [OY, TH] de la página
 const DIG = Array.from(CONFIG.digits);
 const SW = 10;                              // ancho de las rebanadas con que se curva la tira del convoy
 const MAIL = 'hey@2894studio.com';
@@ -62,11 +64,12 @@ async function boot(): Promise<void> {
   };
 
   /* ---------------- escena: convoy en órbita, guirnaldas, busto ---------------- */
-  setFlatGround(true);
-  const scn = new Scene(true);
+  if (!FLAT) setFlatGround(true);
+  const scn = new Scene(!FLAT);
   const deco = new HangingDecor();
-  const decoBox = $('#decoBox');
+  const decoBox = $('#decoBox'), sceneBox = $('#sceneBox');
   decoBox.appendChild(deco.canvas);
+  if (FLAT) { sceneBox.appendChild(scn.canvas); document.body.classList.add('flat'); }
   const bust = new BackBust(0, 0, 1000, 0.85);
   bust.init().catch(() => { /* sin busto */ });
   const dig = buildSprites(DIG);                // sprites de dígitos para la isla
@@ -96,28 +99,40 @@ async function boot(): Promise<void> {
     lay.wd = ss * DW; lay.ss = ss;
     const th = clamp(vh * 0.085, 48, 74); lay.th = th;
     document.documentElement.style.setProperty('--th', th + 'px');
-    // isla y árbol: el árbol manda en el tamaño, la isla se ajusta a él
-    let rx = vw * 0.36, k = 0.3;
+    document.documentElement.style.setProperty('--ss', ss + 'px');
     const topSafe = Math.max(vh * 0.2, 130 * Math.min(1, ss + 0.2));
-    for (let it = 0; it < 3; it++) {
-      const ry = rx * TILT, rim = clamp(rx * 0.035, 7, 20);
-      lay.cy = vh - th - ry - rim - 6;
-      const baseY = lay.cy + 3;
-      k = Math.max(0.2, Math.min((baseY - topSafe) / (TREE_BASE - TREE_TOP), (vw * 0.8) / 780));
-      rx = clamp(380 * k * 2.3, 120, vw * 0.47);
+    let k = 0.3, baseY = 0, bustBottom = 0;
+    if (FLAT) {
+      // montaña pegada abajo; el árbol se planta en su cresta (el tronco queda tapado por ella)
+      scn.canvas.style.width = lay.wd + 'px'; scn.canvas.style.height = SH * ss + 'px'; sceneBox.style.height = SH * ss + 'px';
+      const ridge = vh - (SH - (groundY(TW) - OY)) * ss;
+      baseY = ridge + 10 * ss;
+      k = Math.max(0.2, Math.min((baseY - topSafe) / (TREE_BASE - TREE_TOP), (vw * 0.96) / 780));
+      lay.cy = baseY; lay.rx = lay.ry = 0; lay.Ro = 0;
+      bustBottom = ridge + 6 * ss;
+    } else {
+      // isla y árbol: el árbol manda en el tamaño, la isla se ajusta a él
+      let rx = vw * 0.36;
+      for (let it = 0; it < 3; it++) {
+        const ry = rx * TILT, rim = clamp(rx * 0.035, 7, 20);
+        lay.cy = vh - th - ry - rim - 6;
+        baseY = lay.cy + 3;
+        k = Math.max(0.2, Math.min((baseY - topSafe) / (TREE_BASE - TREE_TOP), (vw * 0.8) / 780));
+        rx = clamp(380 * k * 2.3, 120, vw * 0.47);
+      }
+      lay.rx = rx; lay.ry = rx * TILT; lay.rim = clamp(rx * 0.035, 7, 20);
+      lay.Ro = rx * 0.76; lay.kc = clamp(Ro1(lay.Ro), 0.1, 0.6);
+      bustBottom = lay.cy - lay.ry * 0.55;
     }
-    lay.rx = rx; lay.ry = rx * TILT; lay.rim = clamp(rx * 0.035, 7, 20);
     lay.cx = vw / 2; lay.k = k;
-    const baseY = lay.cy + 3;
     lay.tx = (vw - TW * k) / 2; lay.ty = baseY - TREE_BASE * k;
     TS = clamp(k * dpr * 1.1, 0.55, 1.5);
     treeCv.width = Math.round(TW * TS); treeCv.height = Math.round(TH * TS);
     treeCv.style.width = TW * k + 'px'; treeCv.style.height = TH * k + 'px';
     treeCv.style.left = lay.tx + 'px'; treeCv.style.top = lay.ty + 'px';
-    lay.Ro = rx * 0.76; lay.kc = clamp(Ro1(lay.Ro), 0.1, 0.6);
     for (const c of [worldCv, frontCv]) { c.width = Math.round(vw * dpr); c.height = Math.round(vh * dpr); }
     // busto: de pie sobre el horizonte, detrás del árbol
-    const bottom = lay.cy - lay.ry * 0.55;
+    const bottom = bustBottom;
     lay.bustH = Math.min(bottom - Math.max(vh * 0.2, 120), vw * 0.9);
     lay.bustCy = bottom - lay.bustH / 2;
     // guirnaldas
@@ -128,11 +143,9 @@ async function boot(): Promise<void> {
     deco.limit(cap, cap);
     const off = (vw - lay.wd) / 2, pad = 34;
     zones = (vw >= 760 ? [brand, tabs] : [brand]).map((el) => el.getBoundingClientRect());
-    if (!ROT_GARLANDS) {
-      const hit = (ax: number): boolean => { const x = off + ax * ss; return zones.some((r) => x > r.left - pad && x < r.right + pad); };
-      const key = zones.map((r) => `${Math.round(r.left)}-${Math.round(r.right)}`).join('|') + `@${Math.round(lay.wd)}`;
-      if (key !== skipKey) { skipKey = key; if (deco.skipWhere(hit) && live) deco.show(RM); }
-    }
+    const hit = (ax: number): boolean => { const x = off + ax * ss; return zones.some((r) => x > r.left - pad && x < r.right + pad); };
+    const key = zones.map((r) => `${Math.round(r.left)}-${Math.round(r.right)}`).join('|') + `@${Math.round(lay.wd)}`;
+    if (key !== skipKey) { skipKey = key; if (deco.skipWhere(hit) && live) deco.show(RM); }
     snowBack.resize(); snowFront.resize();
     paintTree(performance.now(), true);
   };
@@ -163,8 +176,11 @@ async function boot(): Promise<void> {
     return { x: pc.x + (xs - XC) * lay.kc * pc.sc * fx * m, y: pi.y, sc: lay.kc * pi.sc, c: pc.c, m, fx };
   };
 
+  /** Modo plano: punto de pantalla → coordenadas de doble página de la montaña. */
+  const scnPt = (x: number, y: number): { x: number; y: number } => ({ x: (x - (lay.vw - lay.wd) / 2) / lay.ss, y: (y - (lay.vh - SH * lay.ss)) / lay.ss + OY });
   /** ¿Cae el punto sobre el trineo? */
   const sleighAt = (x: number, y: number): boolean => {
+    if (FLAT) { const s = scnPt(x, y); return scn.over(s.x, s.y); }
     const q = convoyPt(ORBIT.lead + ORBIT.sleigh);
     const w = 206 * q.sc * q.fx * Math.max(0.45, Math.abs(q.m)) * 1.1, h = 257 * q.sc * 1.1;
     return x >= q.x - w && x <= q.x + w && y >= q.y - h && y <= q.y + 14 * lay.kc;
@@ -221,7 +237,7 @@ async function boot(): Promise<void> {
     const d = drag; drag = null; document.body.classList.remove('grabbing');
     if (d.moved) { if (e.timeStamp - d.lt > 160) rotV = 0; return; }
     // pulsación (sin arrastre)
-    if (d.hitSleigh) { dropGift(); return; }
+    if (d.hitSleigh) { if (FLAT) { const s = scnPt(d.x0, d.y0); scn.tap(s.x, s.y); dropped = scn.dropped; } else dropGift(); return; }
     if (overBust(e.clientX, e.clientY)) { bustLink.click(); return; }
     const t = treePt(e.clientX, e.clientY);
     if (tree.contains(t.x, t.y)) tree.shockwave(t.x, t.y, 520);
@@ -298,19 +314,6 @@ async function boot(): Promise<void> {
     g.setTransform(lay.dpr, 0, 0, lay.dpr, 0, 0);
   };
 
-  /* ---------------- guirnaldas en la versión B ---------------- */
-  const syncGarlands = (): void => {
-    if (!ROT_GARLANDS) return;
-    const n = deco.ropeCount, off = (lay.vw - lay.wd) / 2, pad = 30, span = clamp((lay.vw / 2 - 28) / lay.ss, 200, 900);
-    for (let i = 0; i < n; i++) {
-      const a = ((i + 0.5) / n) * TAU + rot, c = Math.cos(a), ax = DW / 2 + span * Math.sin(a);
-      const x = off + ax * lay.ss;
-      let vis = c > 0 ? 1 : 0.55;
-      for (const r of zones) { const dist = Math.max(r.left - pad - x, x - (r.right + pad)); vis *= smooth(-40, 10, dist); }
-      deco.setAnchor(i, ax, vis);
-    }
-  };
-
   /* ---------------- bucle ---------------- */
   let live = false, prev = performance.now();
   const frame = (now: number): void => {
@@ -328,7 +331,7 @@ async function boot(): Promise<void> {
     if (!RM) tree.update(dt, now);
     paintTree(now, rotV !== 0 || (drag?.moved ?? false));
     scn.update(dt);
-    if (!RM) psi += (scn.speed * lay.kc) / lay.Ro * dt;
+    if (!RM && !FLAT) psi += (scn.speed * lay.kc) / lay.Ro * dt;
     // regalos
     for (const k of gifts) {
       k.age += dt;
@@ -342,7 +345,6 @@ async function boot(): Promise<void> {
     }
     gifts = gifts.filter((k) => k.age < 8.4);
     deco.update(dt);
-    syncGarlands();
     // textos: el correo sustituye al agradecimiento cuando el busto está al frente
     thanks.style.opacity = String(1 - v);
     mail.style.opacity = String(v);
@@ -351,16 +353,18 @@ async function boot(): Promise<void> {
     // mundo (detrás del árbol) y primer plano (delante)
     wg.setTransform(lay.dpr, 0, 0, lay.dpr, 0, 0); wg.clearRect(0, 0, lay.vw, lay.vh);
     drawBust(wg, now);
-    drawPlate(wg);
-    drawConvoy(wg, false); drawGifts(wg, false);
-    fg.setTransform(lay.dpr, 0, 0, lay.dpr, 0, 0); fg.clearRect(0, 0, lay.vw, lay.vh);
-    drawConvoy(fg, true); drawGifts(fg, true);
+    if (!FLAT) {
+      drawPlate(wg);
+      drawConvoy(wg, false); drawGifts(wg, false);
+      fg.setTransform(lay.dpr, 0, 0, lay.dpr, 0, 0); fg.clearRect(0, 0, lay.vw, lay.vh);
+      drawConvoy(fg, true); drawGifts(fg, true);
+    }
     requestAnimationFrame(frame);
   };
 
   addEventListener('resize', resize);
   resize();
-  deco.show(RM); scn.startOrbit(RM); live = true;
+  deco.show(RM); if (FLAT) scn.show(RM); else scn.startOrbit(RM); live = true;
   requestAnimationFrame(frame);
   setTimeout(() => { if (!touched) hint.classList.add('off'); }, 14000);
 
@@ -369,7 +373,10 @@ async function boot(): Promise<void> {
       tree, deco, scn, lay, bust,
       setRot: (v: number) => { rot = v; rotV = 0; },
       getRot: () => rot, getV: () => rotV, dropped: () => dropped, gifts: () => gifts.length,
-      sleigh: () => { const q = convoyPt(ORBIT.lead + ORBIT.sleigh); return { x: q.x, y: q.y - 120 * q.sc, c: q.c }; },
+      sleigh: () => {
+        if (FLAT) { const b = scn.info().box; return { x: (b.x0 + b.x1) / 2 * lay.ss + (lay.vw - lay.wd) / 2, y: (b.y0 + (b.y1 - b.y0) * 0.5 - OY) * lay.ss + lay.vh - SH * lay.ss, c: 1 }; }
+        const q = convoyPt(ORBIT.lead + ORBIT.sleigh); return { x: q.x, y: q.y - 120 * q.sc, c: q.c };
+      },
       mail: MAIL
     };
   }
