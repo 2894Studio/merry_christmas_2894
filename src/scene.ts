@@ -263,7 +263,7 @@ export class Scene {
   private readonly g: CanvasRenderingContext2D;
   private P: Parts;
   private style: StyleId = 'digitos';
-  /** Estilo de las piezas 2D: `modelo3d` reutiliza las de `avatar` y solo cambia a Papá Noel. */
+  /** Estilo de las piezas 2D: `modelo3d` reutiliza las de `digitos` (renos y trineo) y solo cambia a Papá Noel. */
   private base: StyleId = 'digitos';
   private santa3d?: Santa3D;
   private cache = new Map<StyleId, Parts>();
@@ -310,7 +310,7 @@ export class Scene {
   /** Cambia el estilo visual del convoy (las piezas se generan la primera vez y se guardan). */
   setStyle(s: StyleId): void {
     if (s === this.style) return;
-    this.style = s; this.base = s === 'modelo3d' ? 'avatar' : s;
+    this.style = s; this.base = s === 'modelo3d' ? 'digitos' : s;
     let p = this.cache.get(this.base); if (!p) { p = makeParts(this.base); this.cache.set(this.base, p); }
     if (s === 'modelo3d' && !this.santa3d) {
       const s3 = this.santa3d = new Santa3D();
@@ -456,8 +456,16 @@ export class Scene {
   private santa3dFigure(g: CanvasRenderingContext2D): void {
     const s3 = this.santa3d as Santa3D, K = S3.k;
     s3.render(this.reduced ? S3.still : this.t);
-    g.drawImage(s3.canvas, S3.x0 * K + S3.ox, -(S3.y1 - S3.cut) * K + S3.oy, (S3.x1 - S3.x0) * K, (S3.y1 - S3.y0) * K);
+    // el borde inferior (corte del cuerpo) se disuelve para fundirse con el trineo
+    if (!this.fadeCv) { this.fadeCv = document.createElement('canvas'); this.fadeCv.width = s3.w; this.fadeCv.height = s3.h; }
+    const f = this.fadeCv, fg = f.getContext('2d') as CanvasRenderingContext2D;
+    fg.globalCompositeOperation = 'source-over'; fg.clearRect(0, 0, f.width, f.height); fg.drawImage(s3.canvas, 0, 0);
+    const H = f.height, cutPx = (S3.y1 - S3.cut) * S3.ppu, fh = 0.16 * S3.ppu;
+    const gr = fg.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop((cutPx - fh) / H, 'rgba(0,0,0,1)'); gr.addColorStop(cutPx / H, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    fg.globalCompositeOperation = 'destination-in'; fg.fillStyle = gr; fg.fillRect(0, 0, f.width, H);
+    g.drawImage(f, S3.x0 * K + S3.ox, -(S3.y1 - S3.cut) * K + S3.oy, (S3.x1 - S3.x0) * K, (S3.y1 - S3.y0) * K);
   }
+  private fadeCv?: HTMLCanvasElement;
 
   private paint(): void {
     const g = this.g;
@@ -522,10 +530,6 @@ export class Scene {
     const sy = gy(sx) - 4 * S + bounce;
     const SS = S * 1.25;
     g.save(); g.translate(sx, sy); g.rotate(sp + (nat && run ? 0.026 * Math.sin(phi * 2 + 1.9) + 0.012 * Math.sin(phi + 0.3) : 0)); g.scale(d * SS, SS);
-    const s3 = this.style === 'modelo3d' && !!this.santa3d?.ready;
-    if (s3) {   // Papá Noel 3D va detrás de la pared del trineo: el casco le tapa de la cintura para abajo y queda sentado dentro
-      g.save(); g.translate(S3.px, S3.py); g.scale(1.12, 1.12); if (nat && run) g.rotate(0.035 * Math.sin(phi * 2 + 0.2) - 0.02); this.santa3dFigure(g); g.restore();
-    }
     this.img(g, this.P.sleigh, SL_ROOT.x, SL_ROOT.y);
     // saco con tres regalos asomando
     const sq = 1 - 0.2 * Math.sin(Math.min(1, this.squash) * Math.PI) * (this.squash > 0 ? 1 : 0) + (nat && run ? 0.03 * Math.sin(phi * 2 + 2.4) : 0);
@@ -536,7 +540,7 @@ export class Scene {
     this.img(g, this.P.sack, SACK_PIV.x, SACK_PIV.y);
     g.restore();
     // Papá Noel sentado delante del saco, saludando
-    g.save(); g.translate(40, -14); g.scale(1.12, 1.12); if (nat && run) g.rotate(0.035 * Math.sin(phi * 2 + 0.2) - 0.02); if (!s3) this.santaFigure(g, bounce);
+    g.save(); g.translate(40, -14); g.scale(1.12, 1.12); if (nat && run) g.rotate(0.035 * Math.sin(phi * 2 + 0.2) - 0.02); if (this.style === 'modelo3d' && this.santa3d?.ready) this.santa3dFigure(g); else this.santaFigure(g, bounce);
     g.restore();
     g.restore();
     // cajón de pulsación (doble página)

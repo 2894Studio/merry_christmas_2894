@@ -13,8 +13,7 @@ export const S3 = {
   cut: 0.55,                      // altura (unidades) a la que se corta el cuerpo (queda oculto tras el casco del trineo)
   yaw: 0.5,                       // giro hacia la derecha (rad): mira algo en el sentido de la marcha
   k: 70,                          // unidades locales del trineo por unidad del modelo
-  ox: 0, oy: 0,
-  px: 8, py: -35,                 // posición del cinturón en coordenadas locales del trineo (dentro del casco)
+  ox: -22, oy: -10,               // desplazamiento en el trineo (la línea de corte cae dentro del casco)
   still: 1.9                      // instante del saludo que se muestra con movimiento reducido
 };
 
