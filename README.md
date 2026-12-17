@@ -30,16 +30,11 @@ Abre `index.html` en el navegador (ya incluido compilado).
 - `giro-c-web`: la misma versión, con la pestaña de la tarjeta 3D (sin recortar).
 - `exploraciones`: archivo completo de las exploraciones (tarjeta 3D, Experiencia, Giro B, Giro C).
 
-## Rama `exploracion-trineo`
+## Rama `exploracion-regalos-arbol`
 
-Exploración de estilos visuales para el trineo y los renos (el árbol, el suelo y el juego no cambian). Selector arriba a la derecha (bajo el logo en móvil) o `?estilo=`:
+Exploración sin trineo, renos ni Papá Noel: **los regalos cuelgan del árbol** y el usuario los coge de ahí.
 
-| `?estilo=` | Idea |
-|---|---|
-| `digitos` (por defecto) | El estilo actual de la web: todo hecho con 2894. |
-| `dibujo` | Ilustración plana con contorno marino, sombras en tres tonos y trama. |
-| `realista` | Volumen con luz y textura (pelo, tela de saco, laca del trineo) y colores naturales. |
-| `avatar` | Estilo «avatar 3D» tipo película de animación: formas redondas y mullidas, ojos grandes, nariz roja, pelo y ribete esponjosos, luz envolvente con dispersión cálida, reflejo del cielo cobalt y sombras de contacto. Renderizado a 4× por pieza y lienzo a 2×. |
-| `modelo3d` | Renos y trineo **de dígitos** (como la versión publicada) con el **Papá Noel 3D** de un modelo GLB de Meshy (`assets/santa.glb`, optimizado con `tools/optimize-glb.mjs` desde el original `assets/Meshy_AI_…_animate.glb`): three.js lo renderiza fuera de pantalla con luz cálida/contraluz azul y la animación «Big_Wave_Hello», y se pinta en el lienzo del trineo (conserva contorno, toque y regalos; el borde inferior se disuelve en los dígitos). Si no hay WebGL se queda el Papá Noel de dígitos. |
-
-`src/styles.ts` rasteriza las formas con cada estilo (mapa de alturas → normales → luz) y define los materiales; `makeParts(style)` en `src/scene.ts` genera las piezas (con formas propias en `avatar`) la primera vez que se elige un estilo. Al llegar a 5 regalos, estalla una lluvia de regalos desde el trineo.
+- 16 regalos (los tres diseños del estilo «Dibujo»: contorno azul marino, sombreado de tres tonos y rayado) cuelgan de un hilo, dos por altura y en lados opuestos. Viven en el espacio del árbol: **giran con él**, pasan por detrás (más tenues) y se balancean al girar. Solo se pueden coger los de delante.
+- Al pulsar uno, el hilo se suelta, el regalo cae, rebota en la cresta de la montaña y se queda un rato. Al coger 5, el árbol se transforma en «Feliz Navidad 2026» y estalla una lluvia de regalos; «Volver al árbol» los vuelve a colgar.
+- **Contador junto al puntero**: con ratón lo sigue; en táctil aparece junto al último toque unos segundos. Una etiqueta señala un regalo hasta el primero que se coge.
+- Código: `src/treeGifts.ts` (regalos colgantes, posición 3D, pulsación), `src/gifts.ts` (sprites «Dibujo» y regalos que caen/estallan), `src/styles.ts` (rasterizado «dibujo», solo los materiales de los regalos), `src/scene.ts` (solo la montaña). Las exploraciones de estilos (realista, avatar 3D y modelo 3D) siguen en la rama `exploracion-trineo`.

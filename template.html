@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Navidad 2026 — 2894_</title>
-<meta name="claude:search" content="Diorama 3D de Navidad 2026 de 2894_ Studio en una sola pantalla: fondo cobalt, árbol de Navidad hecho con los números 2894 que se puede girar 360 grados arrastrando, una isla de dígitos con nieve, Papá Noel con su trineo y los renos dando vueltas alrededor del árbol y, por detrás, el busto de 2894_ con el correo de contacto. Sin scroll.">
+<meta name="claude:search" content="Diorama 3D de Navidad 2026 de 2894_ Studio en una sola pantalla: fondo cobalt, árbol de Navidad hecho con los números 2894 que se puede girar 360 grados arrastrando, con regalos que cuelgan de sus ramas y que el usuario va cogiendo (contador junto al puntero) hasta que el árbol se transforma en «Feliz Navidad 2026»; por detrás, el busto de 2894_ con el correo de contacto.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,6 +27,10 @@ canvas,.layer{position:fixed;display:block}
 body.flat #hint{bottom:calc(var(--ss) * 26 + 46px)}
 @media (min-width:760px){#hint{left:clamp(18px,3.4vw,56px);right:auto;text-align:left;bottom:calc(var(--ss) * 26 + 6px)}}
 #treeCv{z-index:2;pointer-events:none}
+#giftCv{z-index:4}
+#sceneBox{animation:rise 1s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(40px)}}
+@media (prefers-reduced-motion:reduce){#sceneBox{animation:none}}
 #decoBox{position:fixed;z-index:4;left:0;right:0;top:0;overflow:hidden;line-height:0;pointer-events:none}
 #decoBox canvas{position:absolute;top:0;left:50%;transform:translateX(-50%);height:auto}
 #snowFront{z-index:5}
@@ -69,20 +73,16 @@ body.hints .count{display:block;position:fixed;z-index:8;left:0;top:0;pointer-ev
 body.hints .count.on{opacity:1}
 @media (prefers-reduced-motion:reduce){body.hints .tip.on,.count.bump b{animation:none}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.styles{position:fixed;z-index:9;top:max(clamp(14px,3.2vh,36px),env(safe-area-inset-top));right:clamp(14px,3.4vw,56px);display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(4,28,140,.55);border:1px solid rgba(255,255,255,.4);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.styles button{font:500 13px/1 "DM Sans",system-ui,sans-serif;color:#fff;background:transparent;border:0;border-radius:999px;padding:9px 13px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
-.styles button[aria-pressed=true]{background:#F7F8FA;color:#0A3CFF;font-weight:700}
-.styles button:focus-visible{outline:2px solid #fff;outline-offset:2px}
-@media (max-width:640px){.styles{top:max(104px,calc(env(safe-area-inset-top) + 90px));right:auto;left:50%;transform:translateX(-50%)}.styles button{font-size:12px;padding:8px 10px}}
-</style>
+@media (max-width:640px){</style>
 </head>
 <body>
 <h1 class="sr">Navidad 2026 — 2894_</h1>
 <canvas id="snowBack" class="layer" aria-hidden="true"></canvas>
 <canvas id="worldCv" class="layer" aria-hidden="true"></canvas>
-<canvas id="treeCv" aria-label="Diorama de Navidad: un árbol hecho con los números 2894 sobre una isla de números, con Papá Noel y los renos sobre una montaña de números. Arrastra para girarlo 360 grados; pulsa el trineo para que suelte un regalo." role="img"></canvas>
+<canvas id="treeCv" aria-label="Diorama de Navidad: un árbol hecho con los números 2894 sobre una montaña de números, con regalos colgando de sus ramas. Arrastra para girarlo 360 grados; pulsa los regalos para cogerlos." role="img"></canvas>
 <div id="sceneBox" aria-hidden="true"></div>
-<div class="tip" id="sleighTip" aria-hidden="true"><b>Ahora hazlo tú</b><span>pulsa el trineo</span></div>
+<canvas id="giftCv" class="layer" aria-hidden="true"></canvas>
+<div class="tip" id="giftTip" aria-hidden="true"><b>Ahora hazlo tú</b><span>pulsa un regalo del árbol</span></div>
 <div class="end" id="end"><a class="cta" id="cta" href="https://www.2894.studio" target="_blank" rel="noopener"><span class="lb">Descubre nuestra nueva web</span></a><button class="again" id="again" type="button"><span class="lb">Volver al árbol</span></button></div>
 <div class="count" id="giftCount" aria-live="polite">Regalos <b id="giftN">0</b><i>/5</i></div>
 <a class="mail" id="mail" href="mailto:hey@2894studio.com" tabindex="-1">hey@2894studio.com</a>
@@ -92,7 +92,6 @@ body.hints .count.on{opacity:1}
 <div id="decoBox" aria-hidden="true"></div>
 <canvas id="snowFront" class="layer" aria-hidden="true"></canvas>
 
-<nav class="styles" id="styles" aria-label="Estilo del trineo y los renos"></nav>
 <div class="brand" id="brand" aria-hidden="true"><b>2894_</b><span>Navidad 2026</span></div>
 
 <script>/*__BUNDLE__*/</script>

@@ -2,8 +2,9 @@ import { CONFIG, FONT_FAMILY, PAGE } from './config';
 import { Snow } from './snow';
 import { DigitTree } from './digitTree';
 import { HangingDecor, DW } from './decor';
-import { STYLES, StyleId } from './styles';
-import { Scene, SH, groundY } from './scene';
+import { Hill, SH, groundY } from './scene';
+import { GiftFall, makeGiftSprites } from './gifts';
+import { TreeGifts } from './treeGifts';
 import { glowCanvas } from './clasp';
 import { BackBust } from './bust';
 
@@ -25,7 +26,6 @@ const MIN_W = 1100;                         // ancho mínimo al que se muestran 
 const TAU = Math.PI * 2;
 const OY = TH - SH;                         // modo plano: la franja de la montaña cubre y ∈ [OY, TH] de la página
 const GOAL = 5;                             // giro C: regalos que hacen falta para que el árbol se transforme en el mensaje
-const AUTO_GIFT_MS = 7000;                  // giro C: espera antes de soltar el primer regalo solo
 const MAIL = 'hey@2894studio.com';
 
 async function boot(): Promise<void> {
@@ -44,6 +44,7 @@ async function boot(): Promise<void> {
   const tg = treeCv.getContext('2d') as CanvasRenderingContext2D;
   const tree = new DigitTree({ digits: CONFIG.digits, width: TW, height: TH, fontFamily: FONT_FAMILY, reduced: RM, volume: true });
   tree.build();
+  const treeGifts = new TreeGifts(tree); treeGifts.reduced = RM;
   const glow = glowCanvas();
   let glowK = 1;                               // brillo de la estrella (se apaga al formar el mensaje)
   let TS = 1;                                  // resolución del canvas del árbol respecto a la textura lógica
@@ -53,33 +54,27 @@ async function boot(): Promise<void> {
     lastTree = now; lastSpin = tree.spin;
     tg.setTransform(1, 0, 0, 1, 0, 0); tg.globalAlpha = 1; tg.globalCompositeOperation = 'source-over';
     tg.clearRect(0, 0, treeCv.width, treeCv.height);
+    treeGifts.draw(tg, TS, true, tree.alphaMul);
     tree.draw(tg, now / 1000, TS);
+    treeGifts.draw(tg, TS, false, tree.alphaMul);
     const g = (RM ? 0.6 : 0.62 + 0.14 * Math.sin(now / 520)) * tree.alphaMul * glowK, sz = 290 * TS;
     tg.globalCompositeOperation = 'lighter'; tg.globalAlpha = g;
     tg.drawImage(glow, 512 * TS - sz / 2, 292 * TS - sz / 2, sz, sz);
     tg.globalCompositeOperation = 'source-over'; tg.globalAlpha = 1;
   };
 
-  /* ---------------- montaña con el trineo (abajo), guirnaldas (arriba) y busto (detrás del árbol) ---------------- */
-  const scn = new Scene();
+  /* ---------------- montaña (abajo), guirnaldas (arriba), busto (detrás del árbol) y regalos que caen ---------------- */
+  const hill = new Hill();
   const deco = new HangingDecor();
   const decoBox = $('#decoBox'), sceneBox = $('#sceneBox');
-  decoBox.appendChild(deco.canvas); sceneBox.appendChild(scn.canvas);
+  decoBox.appendChild(deco.canvas); sceneBox.appendChild(hill.canvas);
+  const fall = new GiftFall($<HTMLCanvasElement>('#giftCv')); fall.reduced = RM;
   if (HINTS) document.body.classList.add('hints');
   const bust = new BackBust(0, 0, 1000, 0.85);
   bust.init().catch(() => { /* sin busto */ });
-  /* selector de estilo del trineo y los renos (rama de exploración): ?estilo=dibujo|realista|avatar|modelo3d */
-  const stylesNav = $('#styles');
-  const pick = (id: StyleId): void => {
-    scn.setStyle(id);
-    stylesNav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
-    const u = new URL(location.href); if (id === 'digitos') u.searchParams.delete('estilo'); else u.searchParams.set('estilo', id);
-    history.replaceState(null, '', u);
-  };
-  for (const s of STYLES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = s.label; b.dataset.id = s.id; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => pick(s.id)); stylesNav.appendChild(b); }
-  { const q = new URLSearchParams(location.search).get('estilo') as StyleId | null; pick(q && STYLES.some((s) => s.id === q) ? q : 'digitos'); }
+  { const sp = makeGiftSprites(); treeGifts.setSprites(sp); fall.setSprites(sp); treeGifts.reset(false); }
   const brand = $('#brand'), mail = $<HTMLAnchorElement>('#mail'), hint = $('#hint'), bustLink = $<HTMLAnchorElement>('#bustLink'), bustTip = $('#bustTip');
-  const tip = $('#sleighTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again'), endBox = $('#end');
+  const tip = $('#giftTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again'), endBox = $('#end');
   const worldCv = $<HTMLCanvasElement>('#worldCv');
   const wg = worldCv.getContext('2d') as CanvasRenderingContext2D;
 
@@ -93,7 +88,8 @@ async function boot(): Promise<void> {
     lay.wd = ss * DW; lay.ss = ss;
     document.documentElement.style.setProperty('--ss', ss + 'px');
     // montaña pegada abajo; el árbol se planta en su cresta (el tronco queda tapado por ella)
-    scn.canvas.style.width = lay.wd + 'px'; scn.canvas.style.height = SH * ss + 'px'; sceneBox.style.height = SH * ss + 'px';
+    hill.canvas.style.width = lay.wd + 'px'; hill.canvas.style.height = SH * ss + 'px'; sceneBox.style.height = SH * ss + 'px';
+    fall.resize(vw, vh, dpr, ss);
     const ridge = vh - (SH - (groundY(TW) - OY)) * ss;
     const baseY = ridge + 10 * ss, topSafe = Math.max(vh * 0.2, 130 * Math.min(1, ss + 0.2));
     const k = Math.max(0.2, Math.min((baseY - topSafe) / (TREE_BASE - TREE_TOP), (vw * 0.96) / 780));
@@ -115,7 +111,7 @@ async function boot(): Promise<void> {
     const cap = clamp((starY - 6) / ss, 70, 262);
     deco.limit(cap, cap);
     const off = (vw - lay.wd) / 2, pad = 34;
-    zones = [brand, stylesNav].map((el) => el.getBoundingClientRect());
+    zones = [brand].map((el) => el.getBoundingClientRect());
     const hit = (ax: number): boolean => { const x = off + ax * ss; return zones.some((r) => x > r.left - pad && x < r.right + pad); };
     const key = zones.map((r) => `${Math.round(r.left)}-${Math.round(r.right)}`).join('|') + `@${Math.round(lay.wd)}`;
     if (key !== skipKey) { skipKey = key; if (deco.skipWhere(hit) && live) deco.show(RM); }
@@ -125,29 +121,29 @@ async function boot(): Promise<void> {
 
   /* ---------------- estado ---------------- */
   let rot = 0, rotV = 0;                          // giro del árbol (rad) y su velocidad
-  let drag: { id: number; x0: number; y0: number; lx: number; lt: number; moved: boolean; hitSleigh: boolean } | null = null;
+  let drag: { id: number; x0: number; y0: number; lx: number; lt: number; moved: boolean; gift: number } | null = null;
   let touched = false;
-  const ptr = { x: 0, y: 0, on: false, mouse: false };
+  const ptr = { x: 0, y: 0, on: false, mouse: false, tx: 0, ty: 0 };   // tx, ty: último punto tocado/movido (no se borra al levantar el dedo)
   const FINE = matchMedia('(hover:hover) and (pointer:fine)').matches;   // como en la web: el brillo y la etiqueta del busto solo con ratón
-  let cOff = 0, hoverK = 0, tipX = 0, tipY = 0;
+  let hoverK = 0, tipX = 0, tipY = 0;
   /* pistas (giro C) */
-  let userGifts = 0, autoDone = false, tipSince = 0;
+  let userGifts = 0, tipSince = performance.now(), lastGift = { x: 0, y: 0, px: 50 }, touchUntil = 0;
   let message = false, rotTarget = 0, againAt = 0;
-  const t0 = performance.now();
   const startMessage = (): void => {
     if (message) return;
     message = true; rotV = 0; rotTarget = Math.round(rot / TAU) * TAU;
     tree.formMessage(['Feliz', 'Navidad', '2026']);
     hint.classList.add('off'); tip.classList.remove('on');
     againAt = performance.now() + 4200;
-    // explosión de regalos: desde el trineo si se ve; si no, desde el centro de la montaña
-    const sl = sleighScreen(), bx = scn.info().box;
-    if (sl) scn.burst((bx.x0 + bx.x1) / 2, bx.y0 + 40, 16); else { const c = scnPt(lay.vw / 2, lay.vh * 0.9); scn.burst(c.x, c.y - 50, 16); }
+    // los regalos que quedan se retiran del árbol y estalla una lluvia de regalos desde donde se cogió el último (o desde el centro del árbol)
+    treeGifts.hideAll();
+    const from = lastGift.px > 0 && lastGift.y > 0 ? lastGift : { x: lay.cx, y: lay.ty + 760 * lay.k, px: treeGifts.size * lay.k };
+    fall.burst(from.x, from.y, from.px, 16);
   };
   const stopMessage = (): void => {
     message = false; againAt = 0; endBox.classList.remove('on');
     tree.restoreTree();
-    userGifts = 0; countN.textContent = '0'; autoDone = true;
+    userGifts = 0; countN.textContent = '0'; treeGifts.reset(true);
   };
   again.addEventListener('click', stopMessage);
   const bump = (): void => { countEl.classList.remove('bump'); void countEl.offsetWidth; countEl.classList.add('bump'); };
@@ -156,16 +152,19 @@ async function boot(): Promise<void> {
   const rpp = (): number => 7.4 / Math.max(innerWidth, 700);          // radianes por píxel arrastrado
   const treePt = (x: number, y: number): { x: number; y: number } => ({ x: (x - lay.tx) / lay.k, y: (y - lay.ty) / lay.k });
   const decoPt = (x: number, y: number): { x: number; y: number } => ({ x: (x - (lay.vw - lay.wd) / 2) / lay.ss, y: y / lay.ss });
-  /** Punto de pantalla → coordenadas de doble página de la montaña. */
-  const scnPt = (x: number, y: number): { x: number; y: number } => ({ x: (x - (lay.vw - lay.wd) / 2) / lay.ss, y: (y - (lay.vh - SH * lay.ss)) / lay.ss + OY });
-  /** Centro del trineo en pantalla (null si no está a la vista). */
-  const sleighScreen = (): { x: number; y: number; top: number } | null => {
-    const b = scn.info().box; if (!b.on) return null;
-    const x = ((b.x0 + b.x1) / 2) * lay.ss + (lay.vw - lay.wd) / 2, top = (b.y0 - OY) * lay.ss + lay.vh - SH * lay.ss;
-    if (x < 30 || x > lay.vw - 30) return null;
-    return { x, y: top + ((b.y1 - b.y0) / 2) * lay.ss, top };
+  /** Cresta de la montaña en pantalla (y) bajo la x de pantalla dada: donde se posan los regalos. */
+  const crestY = (x: number): number => (groundY((x - (lay.vw - lay.wd) / 2) / lay.ss) - OY) * lay.ss + (lay.vh - SH * lay.ss);
+  const groundAt = (x: number, px: number): number => crestY(x) - px * 0.34;
+  /** Coge el regalo `i` del árbol: cae al suelo y suma uno al contador. */
+  const collect = (i: number): void => {
+    const g = treeGifts.take(i, lay); if (!g) return;
+    lastGift = g;
+    fall.drop(g.x, g.y, g.design, g.px, groundAt);
+    tipSince = -1; tip.classList.remove('on');
+    if (!HINTS) return;
+    userGifts++; countN.textContent = String(userGifts); bump(); touchUntil = performance.now() + 2600;
+    if (userGifts >= GOAL) startMessage();
   };
-  const sleighAt = (x: number, y: number): boolean => { const s = scnPt(x, y); return scn.over(s.x, s.y); };
   const bustV = (): number => smooth(0.12, 0.8, -Math.cos(rot));
   const overBust = (x: number, y: number): boolean => {
     const v = bustV(); if (v < 0.5) return false;
@@ -173,7 +172,7 @@ async function boot(): Promise<void> {
     return Math.abs(x - bx) < w && Math.abs(y - lay.bustCy) < lay.bustH * 0.5;
   };
   addEventListener('pointermove', (e) => {
-    ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true; ptr.mouse = e.pointerType === 'mouse';
+    ptr.x = ptr.tx = e.clientX; ptr.y = ptr.ty = e.clientY; ptr.on = true; ptr.mouse = e.pointerType === 'mouse';
     if (drag && e.pointerId === drag.id) {
       const dxs = e.clientX - drag.lx, now = e.timeStamp;
       if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 7) { drag.moved = true; document.body.classList.add('grabbing'); tree.setPointer(null, null, 0); deco.setPointer(null, null); }
@@ -188,25 +187,22 @@ async function boot(): Promise<void> {
     const t = treePt(e.clientX, e.clientY);
     tree.setPointer(t.x, t.y, e.timeStamp);
     const d = decoPt(e.clientX, e.clientY); deco.setPointer(d.x, d.y);
-    document.body.classList.toggle('pointer', sleighAt(e.clientX, e.clientY) || overBust(e.clientX, e.clientY));
+    const hg = message ? -1 : treeGifts.pick(e.clientX, e.clientY, lay); treeGifts.hover = hg;
+    document.body.classList.toggle('pointer', hg >= 0 || overBust(e.clientX, e.clientY));
   });
   document.documentElement.addEventListener('pointerleave', () => { ptr.on = false; tree.setPointer(null, null, 0); deco.setPointer(null, null); document.body.classList.remove('pointer'); });
   addEventListener('pointerdown', (e) => {
     if ((e.target as HTMLElement).closest('a,button')) return;
-    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lx: e.clientX, lt: e.timeStamp, moved: false, hitSleigh: sleighAt(e.clientX, e.clientY) };
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lx: e.clientX, lt: e.timeStamp, moved: false, gift: message ? -1 : treeGifts.pick(e.clientX, e.clientY, lay) };
     rotV = 0;
-    ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true;
+    ptr.x = ptr.tx = e.clientX; ptr.y = ptr.ty = e.clientY; ptr.on = true; ptr.mouse = e.pointerType === 'mouse'; touchUntil = performance.now() + 2600;
   });
   const end = (e: PointerEvent): void => {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag; drag = null; document.body.classList.remove('grabbing');
     if (d.moved) { if (e.timeStamp - d.lt > 160) rotV = 0; return; }
     // pulsación (sin arrastre)
-    if (d.hitSleigh) {
-      const s = scnPt(d.x0, d.y0);
-      if (scn.tap(s.x, s.y) && HINTS) { userGifts++; countN.textContent = String(userGifts); bump(); tipSince = -1; tip.classList.remove('on'); if (userGifts >= GOAL) startMessage(); }
-      return;
-    }
+    if (d.gift >= 0) { collect(d.gift); return; }
     if (overBust(e.clientX, e.clientY)) { bustLink.click(); return; }
     const t = treePt(e.clientX, e.clientY);
     if (tree.contains(t.x, t.y)) tree.shockwave(t.x, t.y, 520);
@@ -244,28 +240,31 @@ async function boot(): Promise<void> {
     g.setTransform(lay.dpr, 0, 0, lay.dpr, 0, 0);
   };
 
-  /* ---------------- pistas del trineo (giro C) ---------------- */
+  /* ---------------- pistas (giro C): etiqueta sobre un regalo y contador junto al puntero ---------------- */
+  let cx = 0, cy = 0, countOn = false;
   const hints = (now: number): void => {
     if (!HINTS) return;
-    // primer regalo solo, si nadie ha pulsado el trineo
-    if (!autoDone && userGifts === 0 && now - t0 > AUTO_GIFT_MS) {
-      const b = scn.info().box, s = sleighScreen();
-      if (b.on && s) { scn.tap((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); autoDone = true; tipSince = now; }
+    // etiqueta sobre el regalo de delante más centrado, hasta el primer regalo (o unos 20 s)
+    let best = -1, bd = 1e9, bs: { x: number; y: number; px: number } | null = null;
+    for (let i = 0; i < treeGifts.items.length; i++) {
+      const sc = treeGifts.screen(i, lay); if (!sc || !sc.front) continue;
+      const d = Math.abs(sc.x - lay.cx) + Math.abs(sc.y - lay.vh * 0.42) * 0.5; if (d < bd) { bd = d; best = i; bs = sc; }
     }
-    // etiqueta que sigue al trineo hasta el primer toque real (o unos 20 s)
-    const s = sleighScreen();
-    const show = !message && autoDone && userGifts === 0 && tipSince > 0 && now - tipSince < 20000 && !!s;
+    const show = !message && userGifts === 0 && tipSince > 0 && now - tipSince > 1800 && now - tipSince < 21800 && best >= 0 && !!bs;
     tip.classList.toggle('on', show);
-    if (s) tip.style.transform = `translate(${s.x.toFixed(1)}px, ${(s.top - 6).toFixed(1)}px) translate(-50%, -100%)`;
-    // contador de regalos: flota sobre el trineo (encima de la etiqueta mientras esta se ve) para llamar a la acción
-    const off = show ? tip.offsetHeight + 16 : 0;
-    cOff += (off - cOff) * 0.18;
-    const bx = scn.info().box;
-    countEl.classList.toggle('on', !message && bx.on);
-    if (bx.on) {   // sigue al trineo y, si este sale de la pantalla, se queda pegado al borde en vez de desaparecer
-      const hw = countEl.offsetWidth / 2 + 10, cx = clamp(((bx.x0 + bx.x1) / 2) * lay.ss + (lay.vw - lay.wd) / 2, hw, lay.vw - hw), top = (bx.y0 - OY) * lay.ss + lay.vh - SH * lay.ss;
-      countEl.style.transform = `translate(${cx.toFixed(1)}px, ${(top - 8 - cOff).toFixed(1)}px) translate(-50%, -100%)`;
+    if (bs) tip.style.transform = `translate(${bs.x.toFixed(1)}px, ${(bs.y - bs.px * 0.55 - 8).toFixed(1)}px) translate(-50%, -100%)`;
+    // contador de regalos junto al puntero: con ratón lo sigue siempre; con el dedo aparece junto al último toque unos segundos
+    const vis = !message && (ptr.mouse ? ptr.on : now < touchUntil);
+    countEl.classList.toggle('on', vis);
+    if (vis || countOn) {
+      const w = countEl.offsetWidth, h = countEl.offsetHeight, px = ptr.mouse ? ptr.x : ptr.tx, py = ptr.mouse ? ptr.y : ptr.ty;
+      const tx = ptr.mouse ? (px + 22 + w > lay.vw - 8 ? px - 22 - w : px + 22) : clamp(px - w / 2, 8, lay.vw - w - 8);
+      const ty = ptr.mouse ? (py + 26 + h > lay.vh - 8 ? py - 26 - h : py + 26) : Math.max(8, py - 70 - h / 2);
+      if (!countOn) { cx = tx; cy = ty; }
+      cx += (tx - cx) * 0.3; cy += (ty - cy) * 0.3;
+      countEl.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px)`;
     }
+    countOn = vis;
   };
 
   /* ---------------- bucle ---------------- */
@@ -287,7 +286,8 @@ async function boot(): Promise<void> {
     glowK += ((message ? 0 : 1) - glowK) * Math.min(1, dt * 2.5);
     if (message && againAt && now > againAt) { endBox.classList.add('on'); againAt = 0; }
     paintTree(now, rotV !== 0 || (drag?.moved ?? false) || tree.busy || glowK > 0.01 !== message);
-    scn.update(dt);
+    treeGifts.update(dt, rotV);
+    fall.update(dt, groundAt); fall.draw();
     deco.update(dt);
     hints(now);
     // el correo aparece cuando el busto está al frente
@@ -301,17 +301,17 @@ async function boot(): Promise<void> {
 
   addEventListener('resize', resize);
   resize();
-  deco.show(RM); scn.show(RM); live = true;
+  deco.show(RM); live = true;
   requestAnimationFrame(frame);
   setTimeout(() => { if (!touched) hint.classList.add('off'); }, 14000);
 
   if (location.hash === '#debug') {
     (window as unknown as Record<string, unknown>)['__dio'] = {
-      tree, deco, scn, lay, bust,
+      tree, deco, fall, treeGifts, lay, bust,
       setRot: (v: number) => { rot = v; rotV = 0; },
-      getRot: () => rot, getV: () => rotV, dropped: () => scn.dropped, userGifts: () => userGifts,
+      getRot: () => rot, getV: () => rotV, dropped: () => fall.dropped, userGifts: () => userGifts,
       finish: () => { userGifts = GOAL; startMessage(); }, setGifts: (n: number) => { userGifts = n; }, message: () => message,
-      sleigh: () => { const s = sleighScreen(); return s ? { x: s.x, y: s.y, c: 1 } : { x: -1, y: -1, c: 1 }; },
+      collect, pick: (x: number, y: number) => treeGifts.pick(x, y, lay), gift: (i: number) => treeGifts.screen(i, lay),
       mail: MAIL
     };
   }
