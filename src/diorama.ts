@@ -118,7 +118,7 @@ async function boot(): Promise<void> {
   let touched = false;
   const ptr = { x: 0, y: 0, on: false, mouse: false };
   const FINE = matchMedia('(hover:hover) and (pointer:fine)').matches;   // como en la web: el brillo y la etiqueta del busto solo con ratón
-  let hoverK = 0, tipX = 0, tipY = 0;
+  let cOff = 0, hoverK = 0, tipX = 0, tipY = 0;
   /* pistas (giro C) */
   let userGifts = 0, autoDone = false, tipSince = 0;
   let message = false, rotTarget = 0, againAt = 0;
@@ -243,6 +243,15 @@ async function boot(): Promise<void> {
     const show = !message && autoDone && userGifts === 0 && tipSince > 0 && now - tipSince < 20000 && !!s;
     tip.classList.toggle('on', show);
     if (s) tip.style.transform = `translate(${s.x.toFixed(1)}px, ${(s.top - 6).toFixed(1)}px) translate(-50%, -100%)`;
+    // contador de regalos: flota sobre el trineo (encima de la etiqueta mientras esta se ve) para llamar a la acción
+    const off = show ? tip.offsetHeight + 16 : 0;
+    cOff += (off - cOff) * 0.18;
+    const bx = scn.info().box;
+    countEl.classList.toggle('on', !message && bx.on);
+    if (bx.on) {   // sigue al trineo y, si este sale de la pantalla, se queda pegado al borde en vez de desaparecer
+      const hw = countEl.offsetWidth / 2 + 10, cx = clamp(((bx.x0 + bx.x1) / 2) * lay.ss + (lay.vw - lay.wd) / 2, hw, lay.vw - hw), top = (bx.y0 - OY) * lay.ss + lay.vh - SH * lay.ss;
+      countEl.style.transform = `translate(${cx.toFixed(1)}px, ${(top - 8 - cOff).toFixed(1)}px) translate(-50%, -100%)`;
+    }
   };
 
   /* ---------------- bucle ---------------- */

@@ -4,7 +4,7 @@ Carta de Navidad interactiva de **2894_ Studio**: una sola página a pantalla co
 
 - Un árbol de Navidad hecho con los números 2894 que gira 360° al arrastrar (ratón o dedo, con inercia; también ← →). Por detrás aparece el busto de 2894_ con el correo de contacto.
 - Nieve, guirnaldas colgantes con físicas y, sobre la montaña de dígitos, el trineo con los renos: al pulsarlo suelta regalos.
-- Pistas: a los ~7 s, si nadie ha pulsado el trineo, suelta un primer regalo y aparece «Ahora hazlo tú»; el contador «Regalos 0/5» cuenta solo los toques reales.
+- Pistas: a los ~7 s, si nadie ha pulsado el trineo, suelta un primer regalo y aparece «Ahora hazlo tú»; el contador «Regalos 0/5» flota sobre el trineo (encima de la etiqueta) y cuenta solo los toques reales.
 - Al llegar a **5 regalos** el árbol se deshace de arriba abajo y los mismos dígitos se recolocan formando «Feliz Navidad 2026». Aparecen dos botones: **«Descubre nuestra nueva web»** (https://www.2894.studio, pestaña nueva) y **«Volver al árbol»** (restaura el árbol y reinicia el contador).
 
 ## Uso
