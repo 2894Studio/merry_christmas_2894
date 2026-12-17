@@ -1,7 +1,7 @@
 import type { PartSprite } from './digits';
 
-/** Materiales de las piezas del regalo (caja, tapa y cinta de cada uno de los tres diseños). */
-export type Tag = 'g0b' | 'g0l' | 'g0r' | 'g1b' | 'g1l' | 'g1r' | 'g2b' | 'g2l' | 'g2r';
+/** Materiales de las piezas del regalo (caja, tapa y cinta de cada uno de los tres diseños) y de la mano del cursor (guante y puño). */
+export type Tag = 'g0b' | 'g0l' | 'g0r' | 'g1b' | 'g1l' | 'g1r' | 'g2b' | 'g2l' | 'g2r' | 'hnd' | 'hcf';
 type Tri = [string, string, string];                                // [base, sombra, luz]
 interface Mat { toon: Tri; tex: number }
 
@@ -14,7 +14,9 @@ const MATS: Record<Tag, Mat> = {
   g1r: { toon: ['#FFFFFF', '#B9C9F2', '#FFFFFF'] as Tri, tex: 0.1 },
   g2b: { toon: ['#4A86FF', '#2A55C9', '#9CC0FF'] as Tri, tex: 0.2 },
   g2l: { toon: ['#2D63E0', '#1B3FA3', '#7DA6FF'] as Tri, tex: 0.2 },
-  g2r: { toon: ['#FFD65C', '#E39A1B', '#FFF0A8'] as Tri, tex: 0.1 }
+  g2r: { toon: ['#FFD65C', '#E39A1B', '#FFF0A8'] as Tri, tex: 0.1 },
+  hnd: { toon: ['#FFFFFF', '#B9C9F2', '#FFFFFF'] as Tri, tex: 0.1 },
+  hcf: { toon: ['#EF4B36', '#B02A1E', '#FF8F6E'] as Tri, tex: 0.2 }
 };
 
 /* ───────────────────────── utilidades de píxel ───────────────────────── */

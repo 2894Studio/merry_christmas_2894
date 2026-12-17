@@ -70,11 +70,8 @@ body.hints .count{display:block;position:fixed;z-index:8;left:0;top:0;pointer-ev
 body.hints .count.on{opacity:1}
 @media (prefers-reduced-motion:reduce){body.hints .tip.on,.count.bump b{animation:none}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.styles{position:fixed;z-index:9;top:max(clamp(14px,3.2vh,36px),env(safe-area-inset-top));right:clamp(14px,3.4vw,56px);display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(4,28,140,.55);border:1px solid rgba(255,255,255,.4);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.styles button{font:500 13px/1 "DM Sans",system-ui,sans-serif;color:#fff;background:transparent;border:0;border-radius:999px;padding:9px 13px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
-.styles button[aria-pressed=true]{background:#F7F8FA;color:#0A3CFF;font-weight:700}
-.styles button:focus-visible{outline:2px solid #fff;outline-offset:2px}
-@media (max-width:640px){.styles{top:max(104px,calc(env(safe-area-inset-top) + 90px));right:auto;left:50%;transform:translateX(-50%)}.styles button{font-size:12px;padding:8px 10px}}
+/* cursor propio (mano → regalo): el lienzo `.hand` sigue al puntero */
+body.cur,body.cur *{cursor:none!important}
 </style>
 </head>
 <body>
@@ -94,7 +91,6 @@ body.hints .count.on{opacity:1}
 <div id="decoBox" aria-hidden="true"></div>
 <canvas id="snowFront" class="layer" aria-hidden="true"></canvas>
 
-<nav class="styles" id="styles" aria-label="Versión de la tarjeta"><button type="button" data-mode="digitos" aria-pressed="true">Dígitos</button><button type="button" data-mode="regalos" aria-pressed="false">Regalos en el árbol</button></nav>
 <div class="brand" id="brand" aria-hidden="true"><b>2894_</b><span>Navidad 2026</span></div>
 
 <script>/*__BUNDLE__*/</script>

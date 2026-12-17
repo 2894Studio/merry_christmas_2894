@@ -5,6 +5,7 @@ import { HangingDecor, DW } from './decor';
 import { Scene, SH, groundY } from './scene';
 import { GiftFall, makeGiftSprites } from './gifts';
 import { TreeGifts } from './treeGifts';
+import { HandCursor } from './cursor';
 import { glowCanvas } from './clasp';
 import { BackBust } from './bust';
 
@@ -79,7 +80,7 @@ async function boot(): Promise<void> {
   bust.init().catch(() => { /* sin busto */ });
   { const sp = makeGiftSprites(); treeGifts.setSprites(sp); fall.setSprites(sp); }
   const brand = $('#brand'), mail = $<HTMLAnchorElement>('#mail'), hint = $('#hint'), bustLink = $<HTMLAnchorElement>('#bustLink'), bustTip = $('#bustTip');
-  const tipHead = $('#giftTip b'), tipTxt = $('#giftTip span'), tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('#styles button')), tip = $('#giftTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again'), endBox = $('#end');
+  const tipHead = $('#giftTip b'), tipTxt = $('#giftTip span'), tip = $('#giftTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again'), endBox = $('#end');
   const worldCv = $<HTMLCanvasElement>('#worldCv');
   const wg = worldCv.getContext('2d') as CanvasRenderingContext2D;
 
@@ -131,9 +132,21 @@ async function boot(): Promise<void> {
   const ptr = { x: 0, y: 0, on: false, mouse: false, tx: 0, ty: 0 };   // tx, ty: último punto tocado/movido (no se borra al levantar el dedo)
   const FINE = matchMedia('(hover:hover) and (pointer:fine)').matches;   // como en la web: el brillo y la etiqueta del busto solo con ratón
   let hoverK = 0, tipX = 0, tipY = 0;
+  /* cursor propio (solo con ratón en «Regalos en el árbol»): mano → regalo cuando ya se cogieron todos */
+  const hand = new HandCursor(); hand.attach(document.body);
+  let overLink = false;
+  document.addEventListener('pointerover', (e) => { overLink = !!(e.target as HTMLElement | null)?.closest?.('a,button'); });
+  const handOn = (): boolean => mode === 'regalos' && FINE;
+  const updateHand = (): void => {
+    if (!handOn()) return;
+    if (message) hand.set('gift', lastDesign);
+    else if (document.body.classList.contains('grabbing') || (drag && drag.gift < 0 && !document.body.classList.contains('pointer') && !overLink)) hand.set('fist');
+    else if (overLink || document.body.classList.contains('pointer')) hand.set('point');
+    else hand.set('open');
+  };
   /* pistas (giro C) */
-  let mode: Mode = new URLSearchParams(location.search).get('estilo') === 'regalos' ? 'regalos' : 'digitos';
-  let userGifts = 0, tipSince = 0, autoDone = false, lastGift = { x: 0, y: 0, px: 0 }, touchUntil = 0, t0 = performance.now();
+  let mode: Mode = new URLSearchParams(location.search).get('estilo') === 'digitos' ? 'digitos' : 'regalos';   // la versión de dígitos (trineo) queda oculta: solo con ?estilo=digitos
+  let userGifts = 0, tipSince = 0, autoDone = false, lastGift = { x: 0, y: 0, px: 0 }, lastDesign = 0, touchUntil = 0, t0 = performance.now();
   let message = false, rotTarget = 0, againAt = 0;
   const startMessage = (): void => {
     if (message) return;
@@ -141,6 +154,7 @@ async function boot(): Promise<void> {
     tree.formMessage(['Feliz', 'Navidad', '2026']);
     hint.classList.add('off'); tip.classList.remove('on');
     againAt = performance.now() + 4200;
+    updateHand();
     if (mode === 'regalos') {
       // los regalos que quedan se retiran del árbol y estalla una lluvia de regalos desde donde se cogió el último (o desde el centro del árbol)
       treeGifts.hideAll();
@@ -155,13 +169,13 @@ async function boot(): Promise<void> {
   const stopMessage = (): void => {
     message = false; againAt = 0; endBox.classList.remove('on');
     tree.restoreTree();
-    userGifts = 0; countN.textContent = '0'; lastGift.px = 0; tipSince = performance.now();
+    userGifts = 0; countN.textContent = '0'; lastGift.px = 0; tipSince = performance.now(); overLink = false; updateHand();
     if (mode === 'regalos') treeGifts.reset(true); else { autoDone = true; scn.clearGifts(); }
     fall.clear();
   };
   again.addEventListener('click', stopMessage);
 
-  /* ---------------- pestañas: «Dígitos» (trineo) y «Regalos en el árbol» ---------------- */
+  /* ---------------- versión: «Regalos en el árbol» (por defecto) o «Dígitos» (trineo, oculta) ---------------- */
   const setMode = (m: Mode, first = false): void => {
     if (m === mode && !first) return;
     if (message) { message = false; againAt = 0; endBox.classList.remove('on'); tree.restoreTree(); }
@@ -170,11 +184,9 @@ async function boot(): Promise<void> {
     t0 = performance.now(); autoDone = false; tipSince = 0;
     if (mode === 'regalos') { scn.setConvoy(false); tipSince = performance.now(); treeGifts.reset(!first); tipHead.textContent = 'Ahora hazlo tú'; tipTxt.textContent = 'pulsa un regalo del árbol'; }
     else { scn.setConvoy(true); treeGifts.clear(); tipHead.textContent = 'Ahora hazlo tú'; tipTxt.textContent = 'pulsa el trineo'; }
-    for (const b of tabs) b.setAttribute('aria-pressed', String(b.dataset['mode'] === mode));
     document.body.classList.remove('pointer');
-    try { const u = new URL(location.href); if (mode === 'regalos') u.searchParams.set('estilo', 'regalos'); else u.searchParams.delete('estilo'); history.replaceState(null, '', u); } catch { /* sin historial */ }
+    document.body.classList.toggle('cur', mode === 'regalos' && FINE); hand.show(false); hand.set('open');
   };
-  for (const b of tabs) b.addEventListener('click', () => setMode(b.dataset['mode'] === 'regalos' ? 'regalos' : 'digitos'));
   const bump = (): void => { countEl.classList.remove('bump'); void countEl.offsetWidth; countEl.classList.add('bump'); };
 
   /* ---------------- punteros ---------------- */
@@ -197,7 +209,7 @@ async function boot(): Promise<void> {
   /** Coge el regalo `i` del árbol: cae al suelo y suma uno al contador. */
   const collect = (i: number): void => {
     const g = treeGifts.take(i, lay); if (!g) return;
-    lastGift = g;
+    lastGift = g; lastDesign = g.design;
     fall.drop(g.x, g.y, g.design, g.px, groundAt);
     tipSince = -1; tip.classList.remove('on');
     if (!HINTS) return;
@@ -211,6 +223,7 @@ async function boot(): Promise<void> {
     return Math.abs(x - bx) < w && Math.abs(y - lay.bustCy) < lay.bustH * 0.5;
   };
   addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse' && handOn()) { hand.move(e.clientX, e.clientY); hand.show(true); }
     ptr.x = ptr.tx = e.clientX; ptr.y = ptr.ty = e.clientY; ptr.on = true; ptr.mouse = e.pointerType === 'mouse';
     if (drag && e.pointerId === drag.id) {
       const dxs = e.clientX - drag.lx, now = e.timeStamp;
@@ -229,11 +242,12 @@ async function boot(): Promise<void> {
     const hg = message || mode !== 'regalos' ? -1 : treeGifts.pick(e.clientX, e.clientY, lay); treeGifts.hover = hg;
     document.body.classList.toggle('pointer', hg >= 0 || (mode === 'digitos' && sleighAt(e.clientX, e.clientY)) || overBust(e.clientX, e.clientY));
   });
-  document.documentElement.addEventListener('pointerleave', () => { ptr.on = false; tree.setPointer(null, null, 0); deco.setPointer(null, null); document.body.classList.remove('pointer'); });
+  document.documentElement.addEventListener('pointerleave', () => { ptr.on = false; hand.show(false); tree.setPointer(null, null, 0); deco.setPointer(null, null); document.body.classList.remove('pointer'); });
   addEventListener('pointerdown', (e) => {
     if ((e.target as HTMLElement).closest('a,button')) return;
     drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lx: e.clientX, lt: e.timeStamp, moved: false, gift: message || mode !== 'regalos' ? -1 : treeGifts.pick(e.clientX, e.clientY, lay), sleigh: mode === 'digitos' && !message && sleighAt(e.clientX, e.clientY) };
     rotV = 0;
+    if (e.pointerType === 'mouse' && handOn()) { hand.move(e.clientX, e.clientY); hand.show(true); }
     ptr.x = ptr.tx = e.clientX; ptr.y = ptr.ty = e.clientY; ptr.on = true; ptr.mouse = e.pointerType === 'mouse'; touchUntil = performance.now() + 2600;
   });
   const end = (e: PointerEvent): void => {
@@ -326,8 +340,9 @@ async function boot(): Promise<void> {
     countEl.classList.toggle('on', vis);
     if (vis || countOn) {
       const w = countEl.offsetWidth, h = countEl.offsetHeight, px = ptr.mouse ? ptr.x : ptr.tx, py = ptr.mouse ? ptr.y : ptr.ty;
-      const tx = ptr.mouse ? (px + 22 + w > lay.vw - 8 ? px - 22 - w : px + 22) : clamp(px - w / 2, 8, lay.vw - w - 8);
-      const ty = ptr.mouse ? (py + 26 + h > lay.vh - 8 ? py - 26 - h : py + 26) : Math.max(8, py - 70 - h / 2);
+      const ox = handOn() ? 30 : 22, oy = handOn() ? 30 : 26;
+      const tx = ptr.mouse ? (px + ox + w > lay.vw - 8 ? px - ox - w : px + ox) : clamp(px - w / 2, 8, lay.vw - w - 8);
+      const ty = ptr.mouse ? (py + oy + h > lay.vh - 8 ? py - oy - h : py + oy) : Math.max(8, py - 70 - h / 2);
       if (!countOn) { cx = tx; cy = ty; }
       cx += (tx - cx) * 0.3; cy += (ty - cy) * 0.3;
       countEl.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px)`;
@@ -358,7 +373,7 @@ async function boot(): Promise<void> {
     fall.update(dt, groundAt); fall.draw();
     scn.update(dt);
     deco.update(dt);
-    hints(now);
+    hints(now); updateHand();
     // el correo aparece cuando el busto está al frente
     mail.style.opacity = String(v);
     mail.style.pointerEvents = v > 0.6 ? 'auto' : 'none';
@@ -376,7 +391,7 @@ async function boot(): Promise<void> {
 
   if (location.hash === '#debug') {
     (window as unknown as Record<string, unknown>)['__dio'] = {
-      tree, deco, fall, treeGifts, lay, bust, scn, sleigh: () => sleighScreen(), setMode, mode: () => mode,
+      tree, deco, fall, treeGifts, lay, bust, scn, hand, sleigh: () => sleighScreen(), setMode, mode: () => mode,
       setRot: (v: number) => { rot = v; rotV = 0; },
       getRot: () => rot, getV: () => rotV, dropped: () => fall.dropped + scn.dropped, userGifts: () => userGifts,
       finish: () => { userGifts = GOAL; startMessage(); }, setGifts: (n: number) => { userGifts = n; }, message: () => message,
