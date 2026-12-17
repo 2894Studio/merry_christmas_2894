@@ -88,7 +88,7 @@ const ramp = (l: number): [number, number, number] => {
  * Rasteriza una forma (la misma que usa el estilo de dígitos) con el estilo elegido.
  * Se obtiene un mapa de alturas desenfocando la máscara; de sus normales sale la luz (arriba-izquierda).
  */
-export function rasterPart(style: Exclude<StyleId, 'digitos'>, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, tag: Tag): PartSprite {
+export function rasterPart(style: Exclude<StyleId, 'digitos'>, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, tag: Tag, soft = false): PartSprite {
   const res = 2, W = Math.ceil(w * res), H = Math.ceil(h * res), N = W * H, mat = MATS[tag];
   const mc = document.createElement('canvas'); mc.width = W; mc.height = H;
   const mg = mc.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
@@ -105,7 +105,7 @@ export function rasterPart(style: Exclude<StyleId, 'digitos'>, w: number, h: num
   const tBase = rgb(mat.toon[0]), tDark = rgb(mat.toon[1]), tLit = rgb(mat.toon[2]);
   const glass = rgb(mat.glass), navy = rgb('#03156B');
   const LX = -0.55, LY = -0.65, LZ = 0.55, LN = Math.hypot(LX, LY, LZ);
-  const k1 = 2.2 * r1 * 0.55, k2 = 2.2 * r2 * 1.0;
+  const k1 = 2.2 * r1 * (soft ? 0.3 : 0.55), k2 = 2.2 * r2 * (soft ? 0.45 : 1.0);
   const ro = 5;                                                      // grosor del contorno del dibujo (px a doble resolución)
   const dil = style === 'dibujo' ? dilate(A, W, H, ro) : null;
   for (let y = 0; y < H; y++) {
@@ -118,7 +118,7 @@ export function rasterPart(style: Exclude<StyleId, 'digitos'>, w: number, h: num
       const nl = Math.hypot(gx, gy, 1), nz = 1 / nl;
       const diff = Math.max(0, (-gx * LX - gy * LY + LZ) / (nl * LN));
       const t = clamp01((diff - 0.12) / 0.88);
-      const ao = 0.62 + 0.38 * smooth(0, 0.65, Hb[i] as number);       // bordes y huecos, más oscuros
+      const ao = soft ? 0.92 + 0.08 * smooth(0, 0.5, Hb[i] as number) : 0.62 + 0.38 * smooth(0, 0.65, Hb[i] as number);       // bordes y huecos, más oscuros
       const n1 = hash(x, y), n2 = hash(x >> 1, (y >> 1) + 7777), n = (n1 * 0.55 + n2 * 0.45) - 0.5;
       let R = 0, G = 0, B = 0, al = a;
       if (style === 'realista') {

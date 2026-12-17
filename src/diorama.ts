@@ -140,6 +140,9 @@ async function boot(): Promise<void> {
     tree.formMessage(['Feliz', 'Navidad', '2026']);
     hint.classList.add('off'); tip.classList.remove('on');
     againAt = performance.now() + 4200;
+    // explosión de regalos: desde el trineo si se ve; si no, desde el centro de la montaña
+    const sl = sleighScreen(), bx = scn.info().box;
+    if (sl) scn.burst((bx.x0 + bx.x1) / 2, bx.y0 + 40, 16); else { const c = scnPt(lay.vw / 2, lay.vh * 0.9); scn.burst(c.x, c.y - 50, 16); }
   };
   const stopMessage = (): void => {
     message = false; againAt = 0; endBox.classList.remove('on');
