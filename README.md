@@ -38,12 +38,12 @@ Cobalt con el busto de puntos (clic: 2894.studio/busto), el correo de contacto (
 
 - `index.html` — tarjeta 3D (three.js). Fuente: `template.html` + `src/main.ts`.
 - `diorama-c.html` (Giro C) — experiencia a pantalla completa sin scroll, fondo cobalt: el árbol de dígitos gira 360° arrastrando (ratón o dedo, con inercia; también ← →) y es un volumen (`DigitTree` en modo `volume`); por detrás aparece el busto de 2894_ con el correo. La montaña de dígitos y el trineo con los renos no giran. Pistas para pulsar el trineo: primer regalo automático a los ~7 s si nadie lo ha pulsado, etiqueta «Ahora hazlo tú» que sigue al trineo y contador de regalos. Fuente: `template-diorama.html` + `src/diorama.ts` (`define: __HINTS__` en `build.mjs`).
-  Al llegar a **10 regalos** (solo los toques reales) el árbol se deshace de arriba abajo y los mismos dígitos se recolocan formando «Feliz Navidad 2026»; la escena gira a la vista frontal y aparece el botón «Volver al árbol» (restaura el árbol y reinicia el contador).
+  Al llegar a **10 regalos** (solo los toques reales) el árbol se deshace de arriba abajo y los mismos dígitos se recolocan formando «Feliz Navidad 2026»; la escena gira a la vista frontal y aparecen dos botones con iconos de dígitos 2·8·9·4 (`src/icons.ts`): el principal «Descubre nuestra nueva web» (enlace a https://www.2894.studio en pestaña nueva) y el secundario «Volver al árbol» (restaura el árbol y reinicia el contador).
 - Comparten los módulos (`digitTree`, `decor`, `scene`, `snow`, `clasp`, `digits`) y tienen pestañas para cambiar de versión. `src/theme.ts` da el tema de los dígitos: claro en la tarjeta, oscuro (sobre cobalt) en el Giro C; se elige al empaquetar (`define: __DARK__` en `build.mjs`).
 - `node build.mjs` genera las dos (`index`, `diorama-c`).
 
 ## Ramas
 
-- `main`: tarjeta 3D + Giro C.
+- `main`: tarjeta 3D + Giro C (el mensaje final solo con «Volver al árbol»).
 - `exploraciones`: archivo completo de las exploraciones (además, Experiencia y Giro B).
-- `giro-c-web`: Giro C con el botón «Descubre nuestra nueva web» en el mensaje final.
+- `giro-c-web`: Giro C con el botón «Descubre nuestra nueva web» y los iconos de dígitos (esta rama).

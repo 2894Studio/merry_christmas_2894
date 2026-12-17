@@ -5,6 +5,7 @@ import { HangingDecor, DW } from './decor';
 import { Scene, SH, groundY } from './scene';
 import { glowCanvas } from './clasp';
 import { BackBust } from './bust';
+import { digitIcon } from './icons';
 
 /* Giro: experiencia a pantalla completa en la que el árbol gira 360° al arrastrar (ratón o dedo, con inercia).
    El árbol es un volumen (cara delantera y trasera); por detrás aparece el busto de 2894_ con el correo. La montaña de dígitos y el trineo
@@ -68,7 +69,7 @@ async function boot(): Promise<void> {
   const bust = new BackBust(0, 0, 1000, 0.85);
   bust.init().catch(() => { /* sin busto */ });
   const brand = $('#brand'), tabs = $('#tabs'), mail = $<HTMLAnchorElement>('#mail'), hint = $('#hint'), bustLink = $<HTMLAnchorElement>('#bustLink');
-  const tip = $('#sleighTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again');
+  const tip = $('#sleighTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again'), endBox = $('#end'), cta = $('#cta');
   const worldCv = $<HTMLCanvasElement>('#worldCv');
   const wg = worldCv.getContext('2d') as CanvasRenderingContext2D;
 
@@ -129,10 +130,11 @@ async function boot(): Promise<void> {
     againAt = performance.now() + 4200;
   };
   const stopMessage = (): void => {
-    message = false; againAt = 0; again.classList.remove('on');
+    message = false; againAt = 0; endBox.classList.remove('on');
     tree.restoreTree();
     userGifts = 0; countN.textContent = '0'; autoDone = true;
   };
+  cta.prepend(digitIcon('web', true)); again.prepend(digitIcon('tree', false));
   again.addEventListener('click', stopMessage);
   const bump = (): void => { countEl.classList.remove('bump'); void countEl.offsetWidth; countEl.classList.add('bump'); };
 
@@ -250,7 +252,7 @@ async function boot(): Promise<void> {
     tree.alphaMul = 1 - 0.68 * v * (1 - smooth(0.3, 0.75, Math.abs(Math.sin(rot))));
     if (!RM || tree.busy) tree.update(dt, now);
     glowK += ((message ? 0 : 1) - glowK) * Math.min(1, dt * 2.5);
-    if (message && againAt && now > againAt) { again.classList.add('on'); againAt = 0; }
+    if (message && againAt && now > againAt) { endBox.classList.add('on'); againAt = 0; }
     paintTree(now, rotV !== 0 || (drag?.moved ?? false) || tree.busy || glowK > 0.01 !== message);
     scn.update(dt);
     deco.update(dt);
