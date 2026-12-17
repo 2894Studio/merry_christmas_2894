@@ -36,9 +36,6 @@ body.flat #hint{bottom:calc(var(--ss) * 26 + 46px)}
 .brand span{display:block;margin-top:.5em;font:400 clamp(15px,1.9vw,26px)/1 "DM Sans",system-ui,sans-serif;opacity:.88}
 .thanks{position:fixed;z-index:4;left:0;right:0;bottom:calc(var(--th) * .34);margin:0;text-align:center;pointer-events:none;transition:opacity .2s;
   font:700 clamp(15px,2.3vw,30px)/1.1 "DM Sans",system-ui,sans-serif;color:#fff;text-shadow:0 1px 14px rgba(5,30,150,.65)}
-.mail{position:fixed;z-index:8;left:50%;bottom:calc(var(--th) * .3);transform:translateX(-50%);opacity:0;pointer-events:none;white-space:nowrap;color:#fff;
-  font:500 clamp(17px,2.6vw,34px)/1.2 "DM Sans",system-ui,sans-serif;text-decoration:underline;text-underline-offset:.22em;text-decoration-thickness:1.5px;padding:6px 10px;touch-action:manipulation}
-.mail:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:6px}
 .hint{position:fixed;z-index:4;left:0;right:0;bottom:calc(var(--th) * .08);margin:0;text-align:center;pointer-events:none;transition:opacity .8s ease;
   font:500 clamp(11px,1.1vw,13px)/1 "DM Sans",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#fff;opacity:.62}
 .hint.off{opacity:0}
@@ -57,7 +54,7 @@ body.hints .end.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
 body.hints .tip{display:block;position:fixed;z-index:9;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .35s ease;text-align:center;
   background:rgba(247,248,250,.92);color:#0B0B0D;border-radius:12px;padding:8px 12px 7px;white-space:nowrap;box-shadow:0 6px 22px rgba(5,30,150,.35)}
 body.hints .tip.on{opacity:1;animation:tipfloat 1.4s ease-in-out infinite}
-body.hints .tip::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:2px}
+body.hints .tip::after{content:"";position:absolute;left:var(--ax,50%);bottom:-6px;width:12px;height:12px;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:2px}
 .tip b{display:block;font:700 15px/1.15 "DM Sans",system-ui,sans-serif}
 .tip span{display:block;margin-top:2px;font:400 12px/1.1 "DM Sans",system-ui,sans-serif;opacity:.7}
 @keyframes tipfloat{50%{margin-top:-6px}}
@@ -84,7 +81,6 @@ body.cur,body.cur *{cursor:none!important}
 <div class="tip" id="giftTip" aria-hidden="true"><b>Ahora hazlo tú</b><span>pulsa un regalo del árbol</span></div>
 <div class="end" id="end"><a class="cta" id="cta" href="https://www.2894.studio" target="_blank" rel="noopener"><span class="lb">Descubre nuestra nueva web</span></a><button class="again" id="again" type="button"><span class="lb">Volver al árbol</span></button></div>
 <div class="count" id="giftCount" aria-live="polite">Regalos <b id="giftN">0</b><i>/5</i></div>
-<a class="mail" id="mail" href="mailto:hey@2894studio.com" tabindex="-1">hey@2894studio.com</a>
 <div class="btip" id="bustTip" aria-hidden="true">¿Quieres saber qué hay al otro lado?</div>
 <a id="bustLink" href="https://www.2894.studio/busto" target="_blank" rel="noopener" hidden aria-hidden="true" tabindex="-1">2894.studio</a>
 <p class="hint" id="hint">Arrastra para girar la escena</p>
