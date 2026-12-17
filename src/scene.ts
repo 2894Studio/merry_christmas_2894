@@ -33,7 +33,7 @@ function compose(w: number, h: number, layers: PartSprite[]): PartSprite {
 }
 
 interface Parts {
-  torso: PartSprite; head: PartSprite; antlers: PartSprite;
+  torso: PartSprite; tail: PartSprite; head: PartSprite; antlers: PartSprite;
   thigh: PartSprite; shin: PartSprite; thighFar: PartSprite; shinFar: PartSprite;
   sleigh: PartSprite; sack: PartSprite; gifts: PartSprite[]; santa: PartSprite; santaHead: PartSprite; pompom: PartSprite; eyesOpen: PartSprite; eyesShut: PartSprite; upper: PartSprite; fore: PartSprite; hand: PartSprite; halo: Record<'head' | 'upper' | 'fore' | 'hand', PartSprite>;
 }
@@ -41,6 +41,7 @@ interface Parts {
 const T_LEN = 38, SH_LEN = 44;           // muslo y caña (px de sprite)
 /* anclas dentro del sprite del torso */
 const T_ROOT = { x: 82, y: 66 }, T_SHOULDER = { x: 116, y: 80 }, T_HIP = { x: 50, y: 80 }, T_NECK = { x: 142, y: 24 };
+const T_TAIL = { x: 30, y: 57 };
 const HEAD_PIV = { x: 14, y: 32 }, ANT_PIV = { x: 20, y: 78 };
 const SL_ROOT = { x: 96, y: 108 };
 const SACK_PIV = { x: 50, y: 104 };
@@ -49,8 +50,11 @@ function makeParts(): Parts {
   const torso = part(180, 130, (g) => {
     blob(g, 82, 66, 54, 25); blob(g, 112, 68, 26, 27); blob(g, 50, 64, 26, 25);
     g.lineCap = 'round'; bar(g, 118, 58, 142, 26, 24);
-    blob(g, 28, 54, 9, 6, -0.7);
   }, PAL.cobalt);
+  // rabo: pequeño penacho que sale hacia atrás y arriba (pivote en la grupa, abajo a la derecha del sprite) con la punta clara
+  const tailD: Draw = (g) => { g.beginPath(); g.moveTo(46, 50); g.bezierCurveTo(32, 54, 16, 44, 9, 22); g.bezierCurveTo(20, 28, 32, 32, 50, 36); g.closePath(); g.fill(); blob(g, 13, 18, 9, 13, 0.55); };
+  const tailTip: Draw = (g) => { blob(g, 11, 15, 7.2, 10.5, 0.55); };
+  const tail = compose(60, 60, [digitPart(60, 60, tailD, PAL.cobalt, 4.4, 6.2, DIG), digitPart(60, 60, tailTip, { body: [C.sky, 1], lit: [C.sky, 1], shade: [C.sky, 0.8] }, 3.6, 5.2, DIG)]);
   const head = part(84, 66, (g) => { blob(g, 32, 30, 19, 14, 0.3); blob(g, 56, 40, 17, 10, 0.28); blob(g, 22, 12, 5.5, 12, -0.5); }, PAL.cobalt);
   const ant = (g: CanvasRenderingContext2D, ox: number, oy: number): void => {
     g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 6.5; g.beginPath();
@@ -128,7 +132,7 @@ function makeParts(): Parts {
   const fore = compose(32, 18, [digitPart(32, 18, foreD, COAT, 3.8, 5.4, DIG), digitPart(32, 18, cuffD, WHITE, 3.2, 4.8, DIG)]);
   const hand = compose(22, 20, [digitPart(22, 20, handD, WHITE, 3.0, 5, DIG)]);
   const halo = { head: haloOf(SW, SHT, headAll, 2.4), upper: haloOf(32, 18, upperD, 2.4), fore: haloOf(32, 18, (g) => { foreD(g); cuffD(g); }, 2.4), hand: haloOf(22, 20, handD, 2.2) };
-  return { torso, head, antlers, thigh, shin, thighFar, shinFar, sleigh, sack, gifts, santa, santaHead, pompom, eyesOpen, eyesShut, upper, fore, hand, halo };
+  return { torso, tail, head, antlers, thigh, shin, thighFar, shinFar, sleigh, sack, gifts, santa, santaHead, pompom, eyesOpen, eyesShut, upper, fore, hand, halo };
 }
 
 /* ───────────────────────── suelo ───────────────────────── */
@@ -414,6 +418,8 @@ export class Scene {
       g.restore();
     };
     for (const l of legs) if (l.L.far) leg(l);
+    // rabo: sale de la grupa y se menea con el galope (más vivo cuanto más rápido)
+    g.save(); g.translate(T_TAIL.x - T_ROOT.x, T_TAIL.y - T_ROOT.y); g.rotate(this.reduced ? 0 : 0.05 + 0.32 * Math.sin(2 * pr + 1.6) + 0.1 * Math.sin(5 * pr)); this.img(g, P.tail, 46, 50); g.restore();
     g.save(); g.translate(-T_ROOT.x, -T_ROOT.y); g.drawImage(P.torso.c, 0, 0, P.torso.w, P.torso.h); g.restore();
     // cabeza y astas con desfase respecto al trote
     const nod = -0.1 + 0.07 * Math.sin(2 * pr + 0.6);
