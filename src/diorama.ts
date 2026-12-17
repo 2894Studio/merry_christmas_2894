@@ -78,7 +78,7 @@ async function boot(): Promise<void> {
   const bust = new BackBust(0, 0, 1000, 0.85);
   bust.init().catch(() => { /* sin busto */ });
   { const sp = makeGiftSprites(); treeGifts.setSprites(sp); fall.setSprites(sp); }
-  const brand = $('#brand'), hint = $('#hint'), bustLink = $<HTMLAnchorElement>('#bustLink'), bustTip = $('#bustTip');
+  const brand = $('#brand'), bustLink = $<HTMLAnchorElement>('#bustLink'), bustTip = $('#bustTip');
   const tipHead = $('#giftTip b'), tipTxt = $('#giftTip span'), tip = $('#giftTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again'), endBox = $('#end');
   const worldCv = $<HTMLCanvasElement>('#worldCv');
   const wg = worldCv.getContext('2d') as CanvasRenderingContext2D;
@@ -127,20 +127,16 @@ async function boot(): Promise<void> {
   /* ---------------- estado ---------------- */
   let rot = 0, rotV = 0;                          // giro del árbol (rad) y su velocidad
   let drag: { id: number; x0: number; y0: number; lx: number; lt: number; moved: boolean; gift: number; sleigh: boolean } | null = null;
-  let touched = false;
   const ptr = { x: 0, y: 0, on: false, mouse: false, tx: 0, ty: 0 };   // tx, ty: último punto tocado/movido (no se borra al levantar el dedo)
   const FINE = matchMedia('(hover:hover) and (pointer:fine)').matches;   // como en la web: el brillo y la etiqueta del busto solo con ratón
   let hoverK = 0, tipX = 0, tipY = 0;
-  /* cursor propio (solo con ratón en «Regalos en el árbol»): mano → regalo cuando ya se cogieron todos */
+  /* cursor propio (solo con ratón en «Regalos en el árbol»): mano (puño al arrastrar) → regalo cuando ya se cogieron todos */
   const hand = new HandCursor(); hand.attach(document.body);
-  let overLink = false;
-  document.addEventListener('pointerover', (e) => { overLink = !!(e.target as HTMLElement | null)?.closest?.('a,button'); });
   const handOn = (): boolean => mode === 'regalos' && FINE;
   const updateHand = (): void => {
     if (!handOn()) return;
     if (message) hand.set('gift', lastDesign);
-    else if (document.body.classList.contains('grabbing') || (drag && drag.gift < 0 && !document.body.classList.contains('pointer') && !overLink)) hand.set('fist');
-    else if (overLink || document.body.classList.contains('pointer')) hand.set('claw');
+    else if (document.body.classList.contains('grabbing') || (drag && drag.gift < 0)) hand.set('fist');
     else hand.set('open');
   };
   /* pistas (giro C) */
@@ -151,7 +147,7 @@ async function boot(): Promise<void> {
     if (message) return;
     message = true; rotV = 0; rotTarget = Math.round(rot / TAU) * TAU;
     tree.formMessage(['Feliz', 'Navidad', '2026']);
-    hint.classList.add('off'); tip.classList.remove('on');
+    tip.classList.remove('on');
     againAt = performance.now() + 4200;
     updateHand();
     if (mode === 'regalos') {
@@ -168,7 +164,7 @@ async function boot(): Promise<void> {
   const stopMessage = (): void => {
     message = false; againAt = 0; endBox.classList.remove('on');
     tree.restoreTree();
-    userGifts = 0; countN.textContent = '0'; lastGift.px = 0; tipSince = performance.now(); overLink = false; updateHand();
+    userGifts = 0; countN.textContent = '0'; lastGift.px = 0; tipSince = performance.now(); updateHand();
     if (mode === 'regalos') treeGifts.reset(true); else { autoDone = true; scn.clearGifts(); }
     fall.clear();
   };
@@ -233,7 +229,6 @@ async function boot(): Promise<void> {
       if (drag.moved) {
         const dt = Math.max(0.004, (now - drag.lt) / 1000), d = dxs * rpp();
         if (!message) { rot += d; rotV += (clamp(d / dt, -7, 7) - rotV) * 0.45; }
-        touched = true; hint.classList.add('off');
       }
       drag.lx = e.clientX; drag.lt = now;
       return;
@@ -275,8 +270,8 @@ async function boot(): Promise<void> {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) { drag = null; document.body.classList.remove('grabbing'); } });
   addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowLeft') { rotV -= 1.6; touched = true; hint.classList.add('off'); }
-    else if (e.key === 'ArrowRight') { rotV += 1.6; touched = true; hint.classList.add('off'); }
+    if (e.key === 'ArrowLeft') { rotV -= 1.6; }
+    else if (e.key === 'ArrowRight') { rotV += 1.6; }
   });
 
   /* ---------------- busto ---------------- */
@@ -392,7 +387,6 @@ async function boot(): Promise<void> {
   resize();
   deco.show(RM); scn.show(RM); setMode(mode, true); live = true;
   requestAnimationFrame(frame);
-  setTimeout(() => { if (!touched) hint.classList.add('off'); }, 14000);
 
   if (location.hash === '#debug') {
     (window as unknown as Record<string, unknown>)['__dio'] = {

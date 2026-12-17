@@ -4,10 +4,10 @@ import { makeGiftSprites } from './gifts';
 
 /**
  * Cursor propio con el estilo «dibujo» de los regalos: una mano (guante blanco con puño rojo, contorno azul marino y rayado en la sombra)
- * en tres poses —abierta, garra (sobre algo que se puede coger) y puño— y, cuando ya se han cogido todos los regalos, un regalo.
+ * en dos poses —abierta (reposo) y puño (al arrastrar)— y, cuando ya se han cogido todos los regalos, un regalo.
  * Es un lienzo que sigue al puntero (no el cursor del sistema), así se ve nítido en cualquier pantalla y no depende de los límites de tamaño de los cursores CSS.
  */
-export type Pose = 'open' | 'claw' | 'fist' | 'gift';
+export type Pose = 'open' | 'fist' | 'gift';
 
 type Draw = (g: CanvasRenderingContext2D) => void;
 const blob = (g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, rot = 0): void => { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); g.fill(); };
@@ -25,7 +25,6 @@ const SIZE = 36;
 const K = SIZE / 40;
 const HOT: Record<Pose, [number, number]> = {
   open: [20 * K, 5 * K],      // punta del dedo corazón
-  claw: [20 * K, 13 * K],     // centro de la garra
   fist: [20 * K, 20 * K],
   gift: [20 * K, 20 * K]
 };
@@ -51,18 +50,6 @@ export class HandCursor {
       }, 'hnd'),
       cuff(10, 20)
     ]);
-    const claw = compose([        // dedos abiertos en abanico y curvados un poco hacia dentro: la mano «lista para atrapar»
-      r((g) => {
-        g.beginPath(); g.roundRect(11, 19.5, 18, 13, 6); g.fill();
-        const fin = (x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, w: number): void => { g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); g.stroke(); };
-        fin(13, 22, 7.5, 16, 7.4, 9.4, 4.5);             // meñique
-        fin(17.8, 21, 14, 13, 15.6, 4.8, 4.7);           // anular
-        fin(22.2, 21, 26, 13, 24.4, 4.8, 4.7);           // corazón
-        fin(27, 22, 32.6, 16, 32.6, 9.4, 4.5);           // índice
-        fin(12, 29, 4, 28, 3.4, 19.5, 5.4);              // pulgar
-      }, 'hnd'),
-      cuff(11, 18)
-    ]);
     const fist = compose([
       r((g) => {
         g.beginPath(); g.roundRect(9, 19, 22, 13.5, 6); g.fill();
@@ -71,7 +58,7 @@ export class HandCursor {
       }, 'hnd'),
       cuff(10, 20)
     ]);
-    this.sprites = { open, claw, fist };
+    this.sprites = { open, fist };
     this.gifts = makeGiftSprites();
     this.el.setAttribute('aria-hidden', 'true');
     Object.assign(this.el.style, { position: 'fixed', left: '0', top: '0', width: SIZE + 'px', height: SIZE + 'px', zIndex: '20', pointerEvents: 'none', opacity: '0', willChange: 'transform', transition: 'opacity .15s' });
@@ -103,7 +90,7 @@ export class HandCursor {
   /** Para pruebas: las cuatro imágenes del cursor. */
   debugImages(): Record<string, string> {
     const out: Record<string, string> = {}, keep = { pose: this.pose, design: this.design };
-    for (const p of ['open', 'claw', 'fist', 'gift'] as Pose[]) { this.set(p, 0); out[p] = this.el.toDataURL('image/png'); }
+    for (const p of ['open', 'fist', 'gift'] as Pose[]) { this.set(p, 0); out[p] = this.el.toDataURL('image/png'); }
     this.set(keep.pose, keep.design); return out;
   }
 }
