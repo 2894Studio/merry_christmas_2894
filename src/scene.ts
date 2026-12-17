@@ -35,7 +35,7 @@ function compose(w: number, h: number, layers: PartSprite[]): PartSprite {
 interface Parts {
   torso: PartSprite; head: PartSprite; antlers: PartSprite;
   thigh: PartSprite; shin: PartSprite; thighFar: PartSprite; shinFar: PartSprite;
-  sleigh: PartSprite; sack: PartSprite; gifts: PartSprite[]; santa: PartSprite; arm: PartSprite;
+  sleigh: PartSprite; sack: PartSprite; gifts: PartSprite[]; santa: PartSprite; santaHead: PartSprite; pompom: PartSprite; eyesOpen: PartSprite; eyesShut: PartSprite; upper: PartSprite; fore: PartSprite; hand: PartSprite; halo: Record<'head' | 'upper' | 'fore' | 'hand', PartSprite>;
 }
 
 const T_LEN = 38, SH_LEN = 44;           // muslo y caña (px de sprite)
@@ -84,35 +84,51 @@ function makeParts(): Parts {
     compose(40, 40, [digitPart(40, 40, box, PAL.sky, 4, 5.8, DIG), digitPart(40, 40, ribbon, { body: [C.cobalt, 1], lit: [C.cobalt, 1], shade: [C.ink, 1] }, 4, 5.6, DIG)]),
     compose(40, 40, [digitPart(40, 40, box, PAL.ink, 4, 5.8, DIG), digitPart(40, 40, stripes, { body: [C.sky, 1], lit: [C.sky, 1], shade: [C.sky, 1] }, 4, 5.6, DIG)])
   ];
-  /* Papá Noel (90×130): abrigo y gorro cobalt, barba/bigote/ribete/pompón en cielo, cinturón tinta; el brazo que saluda es aparte */
+  /* Papá Noel (90×130), por piezas para poder animarlo: cuerpo, cabeza (gorro, barba, cara), pompón, ojos y brazo de dos tramos con mano.
+     Cada pieza que se mueve lleva un halo oscuro de dígitos para despegarla del saco y del respaldo. */
   const SW = 90, SHT = 130;
-  const coat = (g: CanvasRenderingContext2D): void => {
-    g.beginPath(); g.moveTo(22, 130); g.quadraticCurveTo(20, 80, 32, 72); g.lineTo(58, 72); g.quadraticCurveTo(70, 80, 68, 130); g.closePath(); g.fill();   // cuerpo
-    g.beginPath(); g.moveTo(27, 40); g.lineTo(63, 40); g.quadraticCurveTo(60, 16, 48, 4); g.quadraticCurveTo(68, 0, 80, 26); g.quadraticCurveTo(62, 14, 52, 20); g.closePath(); g.fill(); // gorro
-  };
+  const coat = (g: CanvasRenderingContext2D): void => { g.beginPath(); g.moveTo(22, 130); g.quadraticCurveTo(20, 80, 32, 72); g.lineTo(58, 72); g.quadraticCurveTo(70, 80, 68, 130); g.closePath(); g.fill(); };
+  const hat = (g: CanvasRenderingContext2D): void => { g.beginPath(); g.moveTo(27, 40); g.lineTo(63, 40); g.quadraticCurveTo(60, 16, 48, 4); g.quadraticCurveTo(68, 0, 80, 26); g.quadraticCurveTo(62, 14, 52, 20); g.closePath(); g.fill(); };
   const trim = (g: CanvasRenderingContext2D): void => {
     g.beginPath(); g.roundRect(22, 36, 46, 12, 6); g.fill();                       // ribete del gorro
-    blob(g, 81, 27, 9.5, 9.5);                                                     // pompón
-    g.beginPath(); g.moveTo(25, 58); g.quadraticCurveTo(16, 112, 45, 112); g.quadraticCurveTo(74, 112, 65, 58); g.quadraticCurveTo(45, 76, 25, 58); g.fill(); // barba
+    g.beginPath(); g.moveTo(25, 58); g.quadraticCurveTo(17, 98, 45, 98); g.quadraticCurveTo(73, 98, 65, 58); g.quadraticCurveTo(45, 76, 25, 58); g.fill(); // barba
     blob(g, 36, 61, 10, 5.5, 0.35); blob(g, 54, 61, 10, 5.5, -0.35);               // bigote
   };
+  const pomp = (g: CanvasRenderingContext2D): void => { blob(g, 81, 27, 9.5, 9.5); };
   const face = (g: CanvasRenderingContext2D): void => { blob(g, 45, 53, 16, 14); };
   const eyes = (g: CanvasRenderingContext2D): void => { blob(g, 39, 51, 2.8, 2.8); blob(g, 51, 51, 2.8, 2.8); };
+  const lids = (g: CanvasRenderingContext2D): void => { g.fillRect(36, 50.4, 6.5, 1.6); g.fillRect(48, 50.4, 6.5, 1.6); };
   const belt = (g: CanvasRenderingContext2D): void => { g.fillRect(22, 114, 46, 9); g.fillRect(40, 112, 12, 13); };
-  const WHITE: Palette = { body: [C.sky, 0.28], lit: [C.cobalt, 1], shade: [C.ink, 0.85] };
-  const santa = compose(SW, SHT, [digitPart(SW, SHT, coat, PAL.cobalt, 4.4, 6.2, DIG), digitPart(SW, SHT, belt, PAL.ink, 4.2, 6, DIG)]);
-  {                                                  // lo "blanco" (barba, ribete, pompón, cara) borra lo de debajo y se dibuja pálido con contorno
-    const g = santa.c.getContext('2d') as CanvasRenderingContext2D;
-    g.save(); g.scale(2, 2); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; trim(g); face(g); g.restore();
-    g.drawImage(digitPart(SW, SHT, face, { body: [C.sky, 0.45], lit: [C.sky, 0.6], shade: [C.sky, 0.35] }, 4, 5.6, DIG).c, 0, 0, SW * 2, SHT * 2);
-    g.drawImage(digitPart(SW, SHT, trim, WHITE, 4, 5.8, DIG).c, 0, 0, SW * 2, SHT * 2);
-    g.drawImage(digitPart(SW, SHT, eyes, PAL.ink, 2.4, 3.8, DIG).c, 0, 0, SW * 2, SHT * 2);
-  }
-  const arm = compose(44, 20, [
-    digitPart(44, 20, (g) => { g.lineCap = 'round'; bar(g, 6, 10, 30, 10, 9); }, PAL.cobalt, 4.2, 6, DIG),
-    digitPart(44, 20, (g) => { blob(g, 35, 10, 5.5, 5.5); }, { body: [C.sky, 0.55], lit: [C.sky, 0.75], shade: [C.sky, 0.4] }, 3.6, 5.2, DIG)
-  ]);
-  return { torso, head, antlers, thigh, shin, thighFar, shinFar, sleigh, sack, gifts, santa, arm };
+  const WHITE: Palette = { body: [C.sky, 1], lit: [C.sky, 1], shade: [C.sky, 0.8] };        // barba, ribete, pompón, puño y manopla: lo más claro
+  const FACE: Palette = { body: [C.sky, 0.3], lit: [C.sky, 0.42], shade: [C.sky, 0.2] };    // cara: velada, para que la barba y los ojos se lean
+  const COAT: Palette = { body: [C.ink, 1], lit: [C.far, 1], shade: [C.hillShade, 1] };       // abrigo y mangas: tono medio, para que barba y puños destaquen
+  const EYE: Palette = { body: [C.hill, 1], lit: [C.hill, 1], shade: [C.hill, 1] };
+  const HALO: Palette = { body: [C.hill, 0.95], lit: [C.hill, 0.95], shade: [C.hill, 0.95] };
+  /** Forma dilatada unos px: sirve de halo oscuro alrededor de una pieza. */
+  const grow = (draw: Draw, r: number): Draw => (g): void => { for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; g.save(); g.translate(Math.cos(a) * r, Math.sin(a) * r); draw(g); g.restore(); } };
+  const haloOf = (w: number, h: number, draw: Draw, r = 2.6): PartSprite => digitPart(w, h, grow(draw, r), HALO, 3.4, 4.6, DIG);
+  const santa = compose(SW, SHT, [digitPart(SW, SHT, coat, COAT, 4.4, 6.2, DIG), digitPart(SW, SHT, belt, EYE, 4.2, 6, DIG)]);
+  const headAll = (g: CanvasRenderingContext2D): void => { hat(g); trim(g); face(g); };
+  const eraseFrom = (spr: PartSprite, ...draws: Draw[]): void => { const g = spr.c.getContext('2d') as CanvasRenderingContext2D; g.save(); g.scale(2, 2); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; for (const d of draws) d(g); g.restore(); };
+  const headLayers = digitPart(SW, SHT, hat, PAL.cobalt, 3.8, 5.4, DIG);
+  const santaHead = compose(SW, SHT, [headLayers]);
+  eraseFrom(santaHead, trim, face);                        // lo pálido borra lo de debajo y se dibuja con su tono
+  { const g = santaHead.c.getContext('2d') as CanvasRenderingContext2D;
+    g.drawImage(digitPart(SW, SHT, face, FACE, 3.4, 5, DIG).c, 0, 0, SW * 2, SHT * 2);
+    g.drawImage(digitPart(SW, SHT, trim, WHITE, 3.6, 5.2, DIG).c, 0, 0, SW * 2, SHT * 2); }
+  const pompom = compose(SW, SHT, [digitPart(SW, SHT, pomp, WHITE, 3.4, 5, DIG)]);
+  const eyesOpen = compose(SW, SHT, [digitPart(SW, SHT, eyes, EYE, 2.4, 3.8, DIG)]);
+  const eyesShut = compose(SW, SHT, [digitPart(SW, SHT, lids, EYE, 2.2, 3.4, DIG)]);
+  // brazo: manga cobalt con puño blanco, antebrazo y mano (manopla con pulgar); cada tramo con su pivote en (6,9)
+  const upperD: Draw = (g) => { g.lineCap = 'round'; bar(g, 6, 9, 25, 9, 10); };
+  const foreD: Draw = (g) => { g.lineCap = 'round'; bar(g, 6, 9, 22, 9, 8.6); };
+  const cuffD: Draw = (g) => { g.beginPath(); g.roundRect(19, 3, 6, 12, 3); g.fill(); };
+  const handD: Draw = (g) => { blob(g, 11, 10, 6.4, 6.6); blob(g, 8.5, 3.6, 2.8, 4.4, -0.4); };
+  const upper = compose(32, 18, [digitPart(32, 18, upperD, COAT, 3.8, 5.4, DIG)]);
+  const fore = compose(32, 18, [digitPart(32, 18, foreD, COAT, 3.8, 5.4, DIG), digitPart(32, 18, cuffD, WHITE, 3.2, 4.8, DIG)]);
+  const hand = compose(22, 20, [digitPart(22, 20, handD, WHITE, 3.0, 5, DIG)]);
+  const halo = { head: haloOf(SW, SHT, headAll, 2.4), upper: haloOf(32, 18, upperD, 2.4), fore: haloOf(32, 18, (g) => { foreD(g); cuffD(g); }, 2.4), hand: haloOf(22, 20, handD, 2.2) };
+  return { torso, head, antlers, thigh, shin, thighFar, shinFar, sleigh, sack, gifts, santa, santaHead, pompom, eyesOpen, eyesShut, upper, fore, hand, halo };
 }
 
 /* ───────────────────────── suelo ───────────────────────── */
@@ -272,6 +288,29 @@ export class Scene {
   /* ───── dibujo ───── */
   private img(g: CanvasRenderingContext2D, p: PartSprite, px: number, py: number): void { g.drawImage(p.c, -px, -py, p.w, p.h); }
 
+  /** Papá Noel (origen en los pies): cuerpo, cabeza con cabeceo y pompón con retardo, parpadeo y brazo de dos tramos que saluda. */
+  private santaFigure(g: CanvasRenderingContext2D, bounce: number): void {
+    const P = this.P, t = this.reduced ? 0 : this.t, AX = 45, AY = 128;
+    const wave = (o = 0): number => Math.sin(t * 7 - o);
+    this.img(g, P.santa, AX, AY);
+    // cabeza: cabeceo leve alrededor del cuello + pompón péndulo
+    const nod = this.reduced ? 0 : Math.sin(t * 3.1) * 0.022 + bounce * 0.012;
+    g.save(); g.translate(45 - AX, 72 - AY); g.rotate(nod); g.translate(-(45 - AX), -(72 - AY));
+    this.img(g, P.halo.head, AX, AY); this.img(g, P.santaHead, AX, AY);
+    g.save(); g.translate(78 - AX, 25 - AY); g.rotate(this.reduced ? 0 : Math.sin(t * 3.1 - 1.1) * 0.2 + Math.sin(t * 7.3) * 0.05); g.translate(-(78 - AX), -(25 - AY)); this.img(g, P.pompom, AX, AY); g.restore();
+    const blink = !this.reduced && (t % 3.6) > 3.48;      // cierra los ojos ~120 ms cada 3,6 s
+    this.img(g, blink ? P.eyesShut : P.eyesOpen, AX, AY);
+    g.restore();
+    // brazo: hombro → codo → muñeca, cada tramo con su desfase para un saludo suelto
+    g.save(); g.translate(72 - AX, 70 - AY); g.rotate(-0.32 + 0.12 * wave());
+    this.img(g, P.halo.upper, 6, 9); this.img(g, P.upper, 6, 9);
+    g.translate(19, 0); g.rotate(-0.85 + 0.5 * wave(0.7));
+    this.img(g, P.halo.fore, 6, 9); this.img(g, P.fore, 6, 9);
+    g.translate(16, 0); g.rotate(0.28 * wave(1.5));
+    this.img(g, P.halo.hand, 4, 10); this.img(g, P.hand, 4, 10);
+    g.restore();
+  }
+
   private paint(): void {
     const g = this.g;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, DW, SH);
@@ -317,9 +356,7 @@ export class Scene {
     this.img(g, this.P.sack, SACK_PIV.x, SACK_PIV.y);
     g.restore();
     // Papá Noel sentado delante del saco, saludando
-    g.save(); g.translate(40, -14); g.scale(0.95, 0.95); this.img(g, this.P.santa, 45, 128);
-    g.save(); g.translate(28, -62); g.rotate(-1.05 + 0.42 * Math.sin(this.t * 7.5)); this.img(g, this.P.arm, 6, 10); g.restore();
-    g.restore();
+    g.save(); g.translate(40, -14); g.scale(1.12, 1.12); this.santaFigure(g, bounce); g.restore();
     g.restore();
     // cajón de pulsación (doble página)
     const hw = 100 * SS;
@@ -415,6 +452,6 @@ export class Scene {
   /** Para pruebas: deja el convoy en una posición concreta. */
   debugPlace(lead: number, dir: number, phiDist = 0): void { this.frozen = true; this.fade = 1; this.mode = 'run'; this.lead = lead; this.dir = dir; this.dist = phiDist; this.mt = 5; this.wait = 99; this.lastPaint = -1; this.paintNow(); }
   paintNow(): void { this.paint(); }
-  debugSanta(): string { const c = document.createElement('canvas'); c.width = 260; c.height = 260; const g = c.getContext('2d') as CanvasRenderingContext2D; g.fillStyle = '#F7F8FA'; g.fillRect(0, 0, 260, 260); g.save(); g.translate(110, 230); g.scale(1.4, 1.4); this.img(g, this.P.santa, 45, 128); g.save(); g.translate(26, -64); g.rotate(-1.05); this.img(g, this.P.arm, 6, 10); g.restore(); g.restore(); return c.toDataURL('image/png'); }
+  debugSanta(): string { const c = document.createElement('canvas'); c.width = 520; c.height = 520; const g = c.getContext('2d') as CanvasRenderingContext2D; g.fillStyle = '#0A3CFF'; g.fillRect(0, 0, 520, 520); g.save(); g.translate(220, 470); g.scale(3.6, 3.6); this.santaFigure(g, 0); g.restore(); return c.toDataURL('image/png'); }
   debugRelease(): void { this.frozen = false; }
 }
