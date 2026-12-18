@@ -10,6 +10,7 @@
   "dependencies": {
     "@chenglou/pretext": "^1.0.0",
     "@types/three": "^0.187.0",
+    "@vercel/analytics": "^2.0.1",
     "three": "^0.187.0"
   }
 }

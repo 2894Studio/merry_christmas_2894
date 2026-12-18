@@ -1,3 +1,4 @@
+import { inject } from '@vercel/analytics';
 import { CONFIG, FONT_FAMILY, PAGE } from './config';
 import { Snow } from './snow';
 import { DigitTree } from './digitTree';
@@ -8,6 +9,9 @@ import { TreeGifts } from './treeGifts';
 import { HandCursor } from './cursor';
 import { glowCanvas } from './clasp';
 import { BackBust } from './bust';
+
+// Initialize Vercel Web Analytics
+inject();
 
 /* Giro: experiencia a pantalla completa en la que el árbol gira 360° al arrastrar (ratón o dedo, con inercia).
    El árbol es un volumen (cara delantera y trasera); por detrás aparece el busto de 2894_ con el correo. La montaña de dígitos y el trineo
