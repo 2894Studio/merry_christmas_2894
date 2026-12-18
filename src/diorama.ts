@@ -12,7 +12,7 @@ import { BackBust } from './bust';
 /* Giro: experiencia a pantalla completa en la que el árbol gira 360° al arrastrar (ratón o dedo, con inercia).
    El árbol es un volumen (cara delantera y trasera); por detrás aparece el busto de 2894_ con el correo. La montaña de dígitos y el trineo
    son los de la experiencia (no giran). Logo, pestañas, nieve y guirnaldas fijos.
-   Giro C (`__HINTS__`): además enseña a conseguir regalos y, al llegar a 5, el árbol se transforma en el mensaje final («Gracias por jugar, durante todo el año. Nos vemos en 2027»). Dos pestañas:
+   Giro C (`__HINTS__`): además enseña a conseguir regalos y, al llegar a 5, el árbol se transforma en el mensaje final («Gracias por jugar, durante todo el año. Nos vemos en 2027.»). Dos pestañas:
    · «Dígitos»: se pulsa el trineo para que suelte un regalo (el primero cae solo a los 7 s).
    · «Regalos en el árbol»: 5 regalos cuelgan del árbol (3 delante y 2 a los lados): hay que girarlo para encontrarlos todos.
    En ambas, el contador de regalos acompaña al puntero. */
@@ -26,7 +26,7 @@ const $ = <T extends HTMLElement>(sel: string): T => { const el = document.query
 const clamp = (x: number, a: number, b: number): number => Math.min(b, Math.max(a, x));
 const smooth = (a: number, b: number, x: number): number => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
 const TREE_TOP = 232, TREE_BASE = 1196;     // extremos del árbol (estrella y base) en px de página
-const MESSAGE = ['Gracias', 'por jugar,', 'durante', 'todo el año.', '', 'Nos vemos', 'en 2027'];   // mensaje final: líneas cortas (letra grande = legible en puntos); línea vacía = pausa entre las dos frases
+const MESSAGE = ['Gracias', 'por jugar,', 'durante', 'todo el año.', '', 'Nos vemos', 'en 2027.'];   // mensaje final: líneas cortas (letra grande = legible en puntos); línea vacía = pausa entre las dos frases
 const MIN_W = 1100;                         // ancho mínimo al que se muestran las guirnaldas (canvas de 2048)
 const TAU = Math.PI * 2;
 const OY = TH - SH;                         // modo plano: la franja de la montaña cubre y ∈ [OY, TH] de la página
@@ -302,7 +302,7 @@ async function boot(): Promise<void> {
   };
 
   /* ---------------- pistas (giro C): etiqueta sobre el trineo o un regalo y contador junto al puntero ---------------- */
-  let cx = 0, cy = 0, countOn = false;
+  let cx = 0, cy = 0, countOn = false, arrowGift = -1;
   const hints = (now: number): void => {
     if (!HINTS) return;
     let show = false, tipOnCounter = false;
@@ -338,23 +338,28 @@ async function boot(): Promise<void> {
     // flechas con microanimación junto al borde del árbol, a la altura del regalo pendiente más cercano, hacia donde hay que girar
     let arrow = 0;
     if (mode === 'regalos' && !message && userGifts > 0 && treeGifts.remaining > 0) {
-      let anyFront = false, bd = 1e9, bi = -1, bdl = 0;
+      let anyFront = false, bd = 1e9, bi = -1, bdl = 0, pd = 1e9, pdl = 0;
       for (let i = 0; i < treeGifts.items.length; i++) {
         const h = treeGifts.items[i] as { az: number; y: number; k: number; target: number }, sc = treeGifts.screen(i, lay);
         if (!sc || h.target <= 0) continue;
         if (sc.front) { anyFront = true; break; }
         let dl = (-h.az - tree.theta) % TAU; if (dl > Math.PI) dl -= TAU; else if (dl < -Math.PI) dl += TAU;
         if (Math.abs(dl) < bd) { bd = Math.abs(dl); bi = i; bdl = dl; }
+        if (i === arrowGift) { pd = Math.abs(dl); pdl = dl; }
       }
+      // histéresis: se mantiene el regalo elegido salvo que otro quede claramente más cerca (evita que la flecha salte al girar)
+      if (!anyFront && bi >= 0 && arrowGift >= 0 && arrowGift !== bi && pd < bd + 0.6) { bi = arrowGift; bdl = pdl; }
       if (!anyFront && bi >= 0) {
+        arrowGift = bi;
         const h = treeGifts.items[bi] as { y: number }, sc = treeGifts.screen(bi, lay);
         if (sc) {
+          // la flecha va en el lado donde se ve el regalo y apunta hacia donde hay que arrastrar (siempre hacia el árbol)
           arrow = bdl < 0 ? -1 : 1;
-          const hw = tree.halfWidthAt(h.y) * lay.k, ax = clamp(lay.cx + arrow * (hw + 62), 40, lay.vw - 40);
+          const hw = tree.halfWidthAt(h.y) * lay.k, ax = clamp(lay.cx - arrow * (hw + 62), 40, lay.vw - 40);
           rotHint.style.transform = `translate(${(ax - 20).toFixed(1)}px, ${(sc.y - 15).toFixed(1)}px)`;
         }
-      }
-    }
+      } else arrowGift = -1;
+    } else arrowGift = -1;
     rotHint.classList.toggle('on', arrow !== 0);
     if (arrow) { rotHint.classList.toggle('l', arrow < 0); }
     tip.classList.toggle('on', show);

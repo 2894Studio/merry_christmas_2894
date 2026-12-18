@@ -4,7 +4,7 @@ Carta de Navidad interactiva de **2894_ Studio**: una sola página a pantalla co
 
 - Un árbol de Navidad hecho con los números 2894 que gira 360° al arrastrar (ratón o dedo, con inercia; también ← →). Por detrás aparece el busto de 2894_ (enlaza a la web; ya no muestra el correo).
 - Nieve, guirnaldas colgantes con físicas y una montaña de dígitos. **5 regalos pequeños cuelgan del árbol** (3 de cara y 2 a los lados): hay que girar el árbol para encontrarlos todos y pulsarlos para cogerlos. Un contador «Regalos N/5» acompaña al puntero.
-- Al coger los **5 regalos** el árbol se deshace de arriba abajo y los mismos dígitos se recolocan formando el mensaje final («Gracias por jugar, durante todo el año. Nos vemos en 2027») mientras llueven regalos. Aparecen dos botones: **«Mira nuestros proyectos»** (enlaza a la web) y **«Volver a jugar»** (vuelve al árbol); son píldoras blancas con texto azul e icono, como los del pie de la web.
+- Al coger los **5 regalos** el árbol se deshace de arriba abajo y los mismos dígitos se recolocan formando el mensaje final («Gracias por jugar, durante todo el año. Nos vemos en 2027.») mientras llueven regalos. Aparecen dos botones: **«Mira nuestros proyectos»** (enlaza a la web) y **«Volver a jugar»** (vuelve al árbol); son píldoras blancas con texto azul e icono, como los del pie de la web.
 - Cursor propio (solo con ratón): una mano en el estilo de los regalos que se cierra en puño al arrastrar y se convierte en el logotipo «2894_» (hecho con tipografía) al coger todos.
 
 ## Uso
