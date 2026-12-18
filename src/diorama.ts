@@ -293,9 +293,11 @@ async function boot(): Promise<void> {
     } else bustTip.dataset['on'] = '0';
     if (v < 0.01 || !bust.ready) return;
     bust.setTilt(ptr.on ? clamp((ptr.x - lay.cx) / (lay.vw / 2), -1, 1) : 0, ptr.on ? clamp((ptr.y - lay.vh / 2) / (lay.vh / 2), -1, 1) : 0);
-    bust.update(now);
     const sxb = Math.max(0.2, -Math.cos(rot)), f = lay.bustH / (1000 / 0.494);
     const bx = lay.cx + lay.vw * 0.34 * Math.sin(rot);
+    // como en la web: al pasar el ratón por encima, los puntos se apartan del cursor y un muelle los devuelve (puntero en coordenadas locales del busto)
+    if (hv && v >= 0.5) bust.setPointer((ptr.x - bx) / (f * sxb), (ptr.y - lay.bustCy) / f); else bust.setPointer(null, null);
+    bust.update(now);
     g.setTransform(lay.dpr * f * sxb, 0, 0, lay.dpr * f, bx * lay.dpr, lay.bustCy * lay.dpr);
     bust.draw(g);
     g.setTransform(lay.dpr, 0, 0, lay.dpr, 0, 0);
