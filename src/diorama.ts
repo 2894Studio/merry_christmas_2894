@@ -26,7 +26,7 @@ const $ = <T extends HTMLElement>(sel: string): T => { const el = document.query
 const clamp = (x: number, a: number, b: number): number => Math.min(b, Math.max(a, x));
 const smooth = (a: number, b: number, x: number): number => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
 const TREE_TOP = 232, TREE_BASE = 1196;     // extremos del árbol (estrella y base) en px de página
-const MESSAGE = ['Los de verdad', 'llegan hasta el final.', '', 'Gracias por jugar,', 'durante todo el año.', '', 'Nos vemos en 2027'];   // mensaje final: líneas vacías = pausa entre las tres frases
+const MESSAGE = ['Los de verdad', 'llegan hasta', 'el final.', '', 'Gracias por jugar,', 'durante todo', 'el año.', '', 'Nos vemos', 'en 2027'];   // mensaje final: líneas cortas (letra grande = legible en puntos); línea vacía = pausa entre las tres frases
 const MIN_W = 1100;                         // ancho mínimo al que se muestran las guirnaldas (canvas de 2048)
 const TAU = Math.PI * 2;
 const OY = TH - SH;                         // modo plano: la franja de la montaña cubre y ∈ [OY, TH] de la página
@@ -131,23 +131,23 @@ async function boot(): Promise<void> {
   const ptr = { x: 0, y: 0, on: false, mouse: false, tx: 0, ty: 0 };   // tx, ty: último punto tocado/movido (no se borra al levantar el dedo)
   const FINE = matchMedia('(hover:hover) and (pointer:fine)').matches;   // como en la web: el brillo y la etiqueta del busto solo con ratón
   let hoverK = 0, tipX = 0, tipY = 0;
-  /* cursor propio (solo con ratón en «Regalos en el árbol»): mano (puño al arrastrar) → regalo cuando ya se cogieron todos */
+  /* cursor propio (solo con ratón en «Regalos en el árbol»): mano (puño al arrastrar) → logo «2894_» cuando ya se cogieron todos */
   const hand = new HandCursor(); hand.attach(document.body);
   const handOn = (): boolean => mode === 'regalos' && FINE;
   const updateHand = (): void => {
     if (!handOn()) return;
-    if (message) hand.set('gift', lastDesign);
+    if (message) hand.set('logo');
     else if (document.body.classList.contains('grabbing') || (drag && drag.gift < 0)) hand.set('fist');
     else hand.set('open');
   };
   /* pistas (giro C) */
   let mode: Mode = new URLSearchParams(location.search).get('estilo') === 'digitos' ? 'digitos' : 'regalos';   // la versión de dígitos (trineo) queda oculta: solo con ?estilo=digitos
-  let userGifts = 0, tipSince = 0, autoDone = false, lastGift = { x: 0, y: 0, px: 0 }, lastDesign = 0, touchUntil = 0, t0 = performance.now();
+  let userGifts = 0, tipSince = 0, autoDone = false, lastGift = { x: 0, y: 0, px: 0 }, touchUntil = 0, t0 = performance.now();
   let message = false, rotTarget = 0, againAt = 0;
   const startMessage = (): void => {
     if (message) return;
     message = true; rotV = 0; rotTarget = Math.round(rot / TAU) * TAU;
-    tree.formMessage(MESSAGE, 700, 760);
+    tree.formMessage(MESSAGE, 610, 730, 1000);
     tip.classList.remove('on');
     againAt = performance.now() + 4200;
     updateHand();
@@ -205,7 +205,7 @@ async function boot(): Promise<void> {
   /** Coge el regalo `i` del árbol: cae al suelo y suma uno al contador. */
   const collect = (i: number): void => {
     const g = treeGifts.take(i, lay); if (!g) return;
-    lastGift = g; lastDesign = g.design;
+    lastGift = g;
     fall.drop(g.x, g.y, g.design, g.px, groundAt);
     tipSince = -1; tip.classList.remove('on');
     if (!HINTS) return;

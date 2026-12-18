@@ -1,13 +1,12 @@
 import type { PartSprite } from './digits';
 import { rasterPart } from './styles';
-import { makeGiftSprites } from './gifts';
 
 /**
  * Cursor propio con el estilo «dibujo» de los regalos: una mano (guante blanco con puño rojo, contorno azul marino y rayado en la sombra)
- * en dos poses —abierta (reposo) y puño (al arrastrar)— y, cuando ya se han cogido todos los regalos, un regalo.
+ * en dos poses —abierta (reposo) y puño (al arrastrar)— y, cuando ya se han cogido todos los regalos, el logotipo «2894_» (hecho con la tipografía de la marca).
  * Es un lienzo que sigue al puntero (no el cursor del sistema), así se ve nítido en cualquier pantalla y no depende de los límites de tamaño de los cursores CSS.
  */
-export type Pose = 'open' | 'fist' | 'gift';
+export type Pose = 'open' | 'fist' | 'logo';
 
 type Draw = (g: CanvasRenderingContext2D) => void;
 const blob = (g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, rot = 0): void => { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); g.fill(); };
@@ -20,24 +19,24 @@ function compose(layers: PartSprite[]): PartSprite {
   return { c, w: f.w, h: f.h };
 }
 
-/** Tamaño en pantalla (px CSS) y punto activo (px CSS, medido desde la esquina del lienzo) de cada pose. */
+/** Tamaño en pantalla (px CSS) de la mano y punto activo (px CSS, medido desde la esquina del lienzo) de cada pose. */
 const SIZE = 36;
 const K = SIZE / 40;
-const HOT: Record<Pose, [number, number]> = {
+const HAND_HOT: Record<'open' | 'fist', [number, number]> = {
   open: [20 * K, 5 * K],      // punta del dedo corazón
-  fist: [20 * K, 20 * K],
-  gift: [20 * K, 20 * K]
+  fist: [20 * K, 20 * K]
 };
+const LOGO = '2894_', LOGO_PX = 20, LOGO_PAD = 7;
 
 export class HandCursor {
   readonly el = document.createElement('canvas');
   private readonly g: CanvasRenderingContext2D;
-  private readonly sprites: Record<Exclude<Pose, 'gift'>, PartSprite>;
-  private readonly gifts: PartSprite[];
+  private readonly sprites: Record<'open' | 'fist', PartSprite>;
   private pose: Pose = 'open';
-  private design = 0;
   private x = -100; private y = -100;
   private shown = false;
+  private dpr = Math.min(2, devicePixelRatio || 1);
+  private w = SIZE; private h = SIZE;
 
   constructor() {
     const r = (draw: Draw, tag: 'hnd' | 'hcf'): PartSprite => rasterPart(40, 40, draw, tag, 3);
@@ -59,38 +58,46 @@ export class HandCursor {
       cuff(10, 20)
     ]);
     this.sprites = { open, fist };
-    this.gifts = makeGiftSprites();
     this.el.setAttribute('aria-hidden', 'true');
-    Object.assign(this.el.style, { position: 'fixed', left: '0', top: '0', width: SIZE + 'px', height: SIZE + 'px', zIndex: '20', pointerEvents: 'none', opacity: '0', willChange: 'transform', transition: 'opacity .15s' });
+    Object.assign(this.el.style, { position: 'fixed', left: '0', top: '0', zIndex: '20', pointerEvents: 'none', opacity: '0', willChange: 'transform', transition: 'opacity .15s' });
     this.g = this.el.getContext('2d') as CanvasRenderingContext2D;
-    this.resize(Math.min(2, devicePixelRatio || 1));
+    this.paint();
   }
 
-  private resize(dpr: number): void {
-    this.el.width = this.el.height = Math.round(SIZE * dpr); this.paint();
-  }
+  private font(): string { return `700 ${LOGO_PX}px "DM Sans", system-ui, sans-serif`; }
   private paint(): void {
-    const g = this.g; g.clearRect(0, 0, this.el.width, this.el.height); g.imageSmoothingQuality = 'high';
-    const sp = this.pose === 'gift' ? (this.gifts[this.design % this.gifts.length] as PartSprite) : this.sprites[this.pose];
-    g.drawImage(sp.c, 0, 0, this.el.width, this.el.height);
+    const dpr = this.dpr;
+    if (this.pose === 'logo') {
+      const m = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D; m.font = this.font();
+      this.w = Math.ceil(m.measureText(LOGO).width) + LOGO_PAD * 2; this.h = Math.ceil(LOGO_PX * 1.25) + LOGO_PAD;
+    } else { this.w = this.h = SIZE; }
+    this.el.width = Math.round(this.w * dpr); this.el.height = Math.round(this.h * dpr);
+    this.el.style.width = this.w + 'px'; this.el.style.height = this.h + 'px';
+    const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.el.width, this.el.height); g.imageSmoothingQuality = 'high';
+    if (this.pose === 'logo') {
+      // logotipo «2894_»: blanco con contorno azul marino para que se lea sobre el fondo azul y sobre los botones blancos
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.font = this.font(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      g.lineWidth = 4.2; g.strokeStyle = "#03156B"; g.strokeText(LOGO, this.w / 2, this.h / 2 + 1);
+      g.fillStyle = '#FFFFFF'; g.fillText(LOGO, this.w / 2, this.h / 2 + 1);
+    } else g.drawImage(this.sprites[this.pose].c, 0, 0, this.el.width, this.el.height);
   }
   private place(): void {
-    const [hx, hy] = HOT[this.pose];
+    const [hx, hy] = this.pose === 'logo' ? [this.w / 2, this.h / 2] : HAND_HOT[this.pose];
     this.el.style.transform = `translate(${(this.x - hx).toFixed(1)}px, ${(this.y - hy).toFixed(1)}px)`;
   }
-  /** Cambia de pose (y de diseño de regalo en la pose `gift`). */
-  set(pose: Pose, design = this.design): void {
-    if (pose === this.pose && design === this.design) return;
-    this.pose = pose; this.design = design; this.paint(); this.place();
+  /** Cambia de pose. */
+  set(pose: Pose): void {
+    if (pose === this.pose) return;
+    this.pose = pose; this.paint(); this.place();
   }
   get current(): Pose { return this.pose; }
   move(x: number, y: number): void { this.x = x; this.y = y; this.place(); }
   show(on: boolean): void { if (on === this.shown) return; this.shown = on; this.el.style.opacity = on ? '1' : '0'; }
   attach(parent: HTMLElement): void { parent.appendChild(this.el); }
-  /** Para pruebas: las cuatro imágenes del cursor. */
+  /** Para pruebas: las imágenes del cursor. */
   debugImages(): Record<string, string> {
-    const out: Record<string, string> = {}, keep = { pose: this.pose, design: this.design };
-    for (const p of ['open', 'fist', 'gift'] as Pose[]) { this.set(p, 0); out[p] = this.el.toDataURL('image/png'); }
-    this.set(keep.pose, keep.design); return out;
+    const out: Record<string, string> = {}, keep = this.pose;
+    for (const p of ['open', 'fist', 'logo'] as Pose[]) { this.set(p); out[p] = this.el.toDataURL('image/png'); }
+    this.set(keep); return out;
   }
 }

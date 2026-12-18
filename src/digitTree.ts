@@ -412,22 +412,29 @@ export class DigitTree {
   private morphEnd = 0;
 
   /** Los dígitos del árbol se reordenan, sin cortes, para formar `lines` (en orden de arriba abajo, centradas en el árbol). */
-  formMessage(lines: string[], cy = 700, maxW = 720): void {
+  formMessage(lines: string[], cy = 700, maxW = 720, maxH?: number): void {
     const gs = this.glyphs, n = gs.length;
     const c = document.createElement('canvas'); c.width = this.o.width; c.height = this.o.height;
     const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return;
     const fam = this.o.fontFamily;
     g.font = `700 100px ${fam}`;
     const wEm = Math.max(...lines.map((l) => g.measureText(l).width)) / 100;
-    const F = Math.min(230, maxW / wEm), LHm = F * 0.98, top = cy - (LHm * (lines.length - 1)) / 2;
-    g.font = `700 ${F}px ${fam}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
-    lines.forEach((l, i) => g.fillText(l, this.cx, top + i * LHm));
+    const GAP = 0.42;                                   // una línea vacía es una pausa de esta fracción de línea
+    const em = lines.reduce((a, l) => a + (l ? 1 : GAP), 0);
+    const F = Math.min(230, maxW / wEm, (maxH ?? 1e9) / (em * 0.98)), LHm = F * 0.98;
+    let y = cy - (LHm * em) / 2;
+    g.font = `700 ${F}px ${fam}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.lineWidth = F * 0.05;   // un poco más de peso: los trazos finos se pierden al hacerse de dígitos
+    for (const l of lines) {
+      const h = l ? LHm : LHm * GAP;
+      if (l) { g.fillText(l, this.cx, y + h / 2); g.strokeText(l, this.cx, y + h / 2); }
+      y += h;
+    }
     const img = g.getImageData(0, 0, c.width, c.height).data;
     let P = 0; for (let i = 3; i < img.length; i += 4) if ((img[i] as number) > 127) P++;
     const st = clamp(Math.sqrt(P / (n * 0.92)), 4.6, 12);
     const T: { x: number; y: number }[] = [];
     for (let y = st / 2; y < c.height; y += st) for (let x = st / 2; x < c.width; x += st) {
-      if ((img[(Math.floor(y) * c.width + Math.floor(x)) * 4 + 3] as number) > 127) T.push({ x: x + (Math.random() - 0.5) * st * 0.5, y: y + (Math.random() - 0.5) * st * 0.5 });
+      if ((img[(Math.floor(y) * c.width + Math.floor(x)) * 4 + 3] as number) > 127) T.push({ x: x + (Math.random() - 0.5) * st * 0.22, y: y + (Math.random() - 0.5) * st * 0.22 });
     }
     // si sobran puntos, se descartan al azar
     while (T.length > n) T.splice(Math.floor(Math.random() * T.length), 1);
@@ -444,7 +451,7 @@ export class DigitTree {
       const gi = order[Math.min(n - 1, Math.floor(((k + 0.5) * n) / m))] as number;
       const t = T[k] as { x: number; y: number }, q = gs[gi] as Glyph;
       used[gi] = 1;
-      this.setTarget(q, { hx: t.x, hy: t.y, z: 0, col: Math.random() < 0.15 ? COL_CLOUD : COL_WHITE, alpha: 1, s: clamp(st / 8.4, 0.55, 1.15) * (0.92 + Math.random() * 0.16), role: 'leaf', flex: 0.45 });
+      this.setTarget(q, { hx: t.x, hy: t.y, z: 0, col: Math.random() < 0.15 ? COL_CLOUD : COL_WHITE, alpha: 1, s: clamp(st / 10, 0.48, 1.0) * (0.94 + Math.random() * 0.12), role: 'leaf', flex: 0.45 });
     }
     for (let i = 0; i < n; i++) if (!used[i]) spare.push(i);
     for (const i of spare) {
