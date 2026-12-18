@@ -45,10 +45,11 @@ export class TreeGifts {
   get remaining(): number { return this.items.reduce((n, h) => n + (h.target > 0 ? 1 : 0), 0); }
 
   /** Posición del regalo `i` en espacio de textura del árbol y su profundidad (>0: de cara al espectador). */
-  private place(h: Hang): { x: number; y: number; zr: number } {
+  private place(h: Hang): { x: number; y: number; zr: number; nz: number } {
     const hw = this.tree.halfWidthAt(h.y) * 0.9, a = hw, b = hw * 0.8 + 14;
     const th = this.tree.theta, c = Math.cos(th), s = Math.sin(th), dx = a * Math.sin(h.az), z = b * Math.cos(h.az);
-    return { x: this.tree.axisX + dx * c + z * s, y: h.y, zr: z * c - dx * s };
+    const zr = z * c - dx * s;
+    return { x: this.tree.axisX + dx * c + z * s, y: h.y, zr, nz: zr / b };
   }
 
   update(dt: number, spinV: number): void {
@@ -87,7 +88,7 @@ export class TreeGifts {
   screen(i: number, lay: { tx: number; ty: number; k: number }): { x: number; y: number; px: number; front: boolean } | null {
     const h = this.items[i]; if (!h || h.k < 0.5 || h.target === 0) return null;
     const p = this.place(h), depth = 1 + p.zr * 0.00045, len = STRING * depth;
-    return { x: lay.tx + (p.x - Math.sin(h.swing) * (len + SIZE * 0.35)) * lay.k, y: lay.ty + (p.y + Math.cos(h.swing) * (len + SIZE * 0.35)) * lay.k, px: SIZE * depth * lay.k, front: p.zr >= 0 };
+    return { x: lay.tx + (p.x - Math.sin(h.swing) * (len + SIZE * 0.35)) * lay.k, y: lay.ty + (p.y + Math.cos(h.swing) * (len + SIZE * 0.35)) * lay.k, px: SIZE * depth * lay.k, front: p.nz > 0.2 && this.tree.alphaMul > 0.45 };
   }
   /** El regalo de delante más cercano a (x, y) de pantalla (−1 si ninguno cae dentro del radio de pulsación). */
   pick(x: number, y: number, lay: { tx: number; ty: number; k: number }): number {

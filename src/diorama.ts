@@ -80,7 +80,7 @@ async function boot(): Promise<void> {
   bust.init().catch(() => { /* sin busto */ });
   { const sp = makeGiftSprites(); treeGifts.setSprites(sp); fall.setSprites(sp); }
   const brand = $('#brand'), bustLink = $<HTMLAnchorElement>('#bustLink'), bustTip = $('#bustTip');
-  const tipHead = $('#giftTip b'), tipTxt = $('#giftTip span'), tip = $('#giftTip'), countEl = $('#giftCount'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again'), endBox = $('#end');
+  const tipHead = $('#giftTip b'), tipTxt = $('#giftTip span'), tip = $('#giftTip'), countEl = $('#giftCount'), rotHint = $('#rotHint'), countN = $('#giftN'), again = $<HTMLButtonElement>('#again'), endBox = $('#end');
   const worldCv = $<HTMLCanvasElement>('#worldCv');
   const wg = worldCv.getContext('2d') as CanvasRenderingContext2D;
 
@@ -276,10 +276,12 @@ async function boot(): Promise<void> {
   });
 
   /* ---------------- busto ---------------- */
+  let bustHover = false;                          // el cursor está sobre el busto (su etiqueta ocupa el sitio del contador)
   const drawBust = (g: CanvasRenderingContext2D, now: number): void => {
     const v = bustV();
     // como en la web: el busto está sutil y al pasar el ratón se enciende; la etiqueta sigue al cursor
     const hv = FINE && ptr.mouse && ptr.on && !(drag && drag.moved) && overBust(ptr.x, ptr.y);
+    bustHover = hv;
     hoverK += ((hv ? 1 : 0) - hoverK) * 0.12;
     bust.alphaMul = v * (FINE ? 0.6 + 0.4 * hoverK : 1);
     bustTip.style.opacity = String(hv ? 1 : 0);
@@ -305,7 +307,7 @@ async function boot(): Promise<void> {
     if (!HINTS) return;
     let show = false, tipOnCounter = false;
     // contador de regalos junto al puntero: con ratón lo sigue siempre; con el dedo aparece junto al último toque unos segundos
-    const vis = !message && (ptr.mouse ? ptr.on : now < touchUntil);
+    const vis = !message && !bustHover && (ptr.mouse ? ptr.on : now < touchUntil);
     if (mode === 'digitos') {
       // primer regalo solo, si nadie ha pulsado el trineo
       if (!autoDone && userGifts === 0 && !message && now - t0 > AUTO_GIFT_MS) {
@@ -333,6 +335,28 @@ async function boot(): Promise<void> {
         if (tipHead.textContent !== t) { tipHead.textContent = t; tipTxt.textContent = 'gira el árbol para encontrar'+(left === 1 ? 'lo' : 'los'); }
       }
     }
+    // flechas con microanimación junto al borde del árbol, a la altura del regalo pendiente más cercano, hacia donde hay que girar
+    let arrow = 0;
+    if (mode === 'regalos' && !message && userGifts > 0 && treeGifts.remaining > 0) {
+      let anyFront = false, bd = 1e9, bi = -1, bdl = 0;
+      for (let i = 0; i < treeGifts.items.length; i++) {
+        const h = treeGifts.items[i] as { az: number; y: number; k: number; target: number }, sc = treeGifts.screen(i, lay);
+        if (!sc || h.target <= 0) continue;
+        if (sc.front) { anyFront = true; break; }
+        let dl = (-h.az - tree.theta) % TAU; if (dl > Math.PI) dl -= TAU; else if (dl < -Math.PI) dl += TAU;
+        if (Math.abs(dl) < bd) { bd = Math.abs(dl); bi = i; bdl = dl; }
+      }
+      if (!anyFront && bi >= 0) {
+        const h = treeGifts.items[bi] as { y: number }, sc = treeGifts.screen(bi, lay);
+        if (sc) {
+          arrow = bdl < 0 ? -1 : 1;
+          const hw = tree.halfWidthAt(h.y) * lay.k, ax = clamp(lay.cx + arrow * (hw + 62), 40, lay.vw - 40);
+          rotHint.style.transform = `translate(${(ax - 20).toFixed(1)}px, ${(sc.y - 15).toFixed(1)}px)`;
+        }
+      }
+    }
+    rotHint.classList.toggle('on', arrow !== 0);
+    if (arrow) { rotHint.classList.toggle('l', arrow < 0); }
     tip.classList.toggle('on', show);
     countEl.classList.toggle('on', vis);
     if (vis || countOn) {
