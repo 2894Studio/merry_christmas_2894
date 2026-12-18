@@ -423,18 +423,30 @@ export class DigitTree {
     const em = lines.reduce((a, l) => a + (l ? 1 : GAP), 0);
     const F = Math.min(230, maxW / wEm, (maxH ?? 1e9) / (em * 0.98)), LHm = F * 0.98;
     let y = cy - (LHm * em) / 2;
-    g.font = `700 ${F}px ${fam}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.lineWidth = F * 0.05;   // un poco más de peso: los trazos finos se pierden al hacerse de dígitos
+    g.font = `700 ${F}px ${fam}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
     for (const l of lines) {
       const h = l ? LHm : LHm * GAP;
-      if (l) { g.fillText(l, this.cx, y + h / 2); g.strokeText(l, this.cx, y + h / 2); }
+      if (l) g.fillText(l, this.cx, y + h / 2);
       y += h;
     }
     const img = g.getImageData(0, 0, c.width, c.height).data;
-    let P = 0; for (let i = 3; i < img.length; i += 4) if ((img[i] as number) > 127) P++;
-    const st = clamp(Math.sqrt(P / (n * 0.92)), 4.6, 12);
-    const T: { x: number; y: number }[] = [];
-    for (let y = st / 2; y < c.height; y += st) for (let x = st / 2; x < c.width; x += st) {
-      if ((img[(Math.floor(y) * c.width + Math.floor(x)) * 4 + 3] as number) > 127) T.push({ x: x + (Math.random() - 0.5) * st * 0.22, y: y + (Math.random() - 0.5) * st * 0.22 });
+    const W = c.width, H = c.height;
+    const inside = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < W && y < H && (img[(Math.floor(y) * W + Math.floor(x)) * 4 + 3] as number) > 127;
+    // solo el núcleo del trazo: un punto cuenta si un pequeño círculo a su alrededor cae dentro de la letra,
+    // así los trazos quedan en una sola fila de dígitos y las aberturas (e, a, g, o) conservan aire
+    const rho = F * 0.032;
+    const core = (x: number, y: number): boolean => {
+      if (!inside(x, y)) return false;
+      for (let k = 0; k < 8; k++) { const a = k * 0.7854; if (!inside(x + Math.cos(a) * rho, y + Math.sin(a) * rho)) return false; }
+      return true;
+    };
+    let st = 12, T: { x: number; y: number }[] = [];
+    for (; st >= 3.4; st -= 0.2) {
+      T = [];
+      for (let y = st / 2; y < H; y += st) for (let x = st / 2; x < W; x += st) {
+        if (core(x, y)) T.push({ x: x + (Math.random() - 0.5) * st * 0.12, y: y + (Math.random() - 0.5) * st * 0.12 });
+      }
+      if (T.length >= n * 0.92) break;
     }
     // si sobran puntos, se descartan al azar
     while (T.length > n) T.splice(Math.floor(Math.random() * T.length), 1);
@@ -451,7 +463,7 @@ export class DigitTree {
       const gi = order[Math.min(n - 1, Math.floor(((k + 0.5) * n) / m))] as number;
       const t = T[k] as { x: number; y: number }, q = gs[gi] as Glyph;
       used[gi] = 1;
-      this.setTarget(q, { hx: t.x, hy: t.y, z: 0, col: Math.random() < 0.15 ? COL_CLOUD : COL_WHITE, alpha: 1, s: clamp(st / 10, 0.48, 1.0) * (0.94 + Math.random() * 0.12), role: 'leaf', flex: 0.45 });
+      this.setTarget(q, { hx: t.x, hy: t.y, z: 0, col: Math.random() < 0.15 ? COL_CLOUD : COL_WHITE, alpha: 1, s: clamp(st / 9, 0.4, 1.0) * (0.94 + Math.random() * 0.12), role: 'leaf', flex: 0.45 });
     }
     for (let i = 0; i < n; i++) if (!used[i]) spare.push(i);
     for (const i of spare) {
