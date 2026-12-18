@@ -12,7 +12,7 @@ import { BackBust } from './bust';
 /* Giro: experiencia a pantalla completa en la que el árbol gira 360° al arrastrar (ratón o dedo, con inercia).
    El árbol es un volumen (cara delantera y trasera); por detrás aparece el busto de 2894_ con el correo. La montaña de dígitos y el trineo
    son los de la experiencia (no giran). Logo, pestañas, nieve y guirnaldas fijos.
-   Giro C (`__HINTS__`): además enseña a conseguir regalos y, al llegar a 5, el árbol se transforma en el mensaje final («Los de verdad llegan hasta el final. Gracias por jugar, durante todo el año. Nos vemos en 2027»). Dos pestañas:
+   Giro C (`__HINTS__`): además enseña a conseguir regalos y, al llegar a 5, el árbol se transforma en el mensaje final («Gracias por jugar, durante todo el año. Nos vemos en 2027»). Dos pestañas:
    · «Dígitos»: se pulsa el trineo para que suelte un regalo (el primero cae solo a los 7 s).
    · «Regalos en el árbol»: 5 regalos cuelgan del árbol (3 delante y 2 a los lados): hay que girarlo para encontrarlos todos.
    En ambas, el contador de regalos acompaña al puntero. */
@@ -26,7 +26,7 @@ const $ = <T extends HTMLElement>(sel: string): T => { const el = document.query
 const clamp = (x: number, a: number, b: number): number => Math.min(b, Math.max(a, x));
 const smooth = (a: number, b: number, x: number): number => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
 const TREE_TOP = 232, TREE_BASE = 1196;     // extremos del árbol (estrella y base) en px de página
-const MESSAGE = ['Los de verdad', 'llegan hasta', 'el final.', '', 'Gracias por jugar,', 'durante todo', 'el año.', '', 'Nos vemos', 'en 2027'];   // mensaje final: líneas cortas (letra grande = legible en puntos); línea vacía = pausa entre las tres frases
+const MESSAGE = ['Gracias', 'por jugar,', 'durante', 'todo el año.', '', 'Nos vemos', 'en 2027'];   // mensaje final: líneas cortas (letra grande = legible en puntos); línea vacía = pausa entre las dos frases
 const MIN_W = 1100;                         // ancho mínimo al que se muestran las guirnaldas (canvas de 2048)
 const TAU = Math.PI * 2;
 const OY = TH - SH;                         // modo plano: la franja de la montaña cubre y ∈ [OY, TH] de la página
@@ -147,7 +147,7 @@ async function boot(): Promise<void> {
   const startMessage = (): void => {
     if (message) return;
     message = true; rotV = 0; rotTarget = Math.round(rot / TAU) * TAU;
-    tree.formMessage(MESSAGE, 610, 730, 1000);
+    tree.formMessage(MESSAGE, 600, 625, 940);
     tip.classList.remove('on');
     againAt = performance.now() + 4200;
     updateHand();

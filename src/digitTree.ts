@@ -434,7 +434,7 @@ export class DigitTree {
     const inside = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < W && y < H && (img[(Math.floor(y) * W + Math.floor(x)) * 4 + 3] as number) > 127;
     // solo el núcleo del trazo: un punto cuenta si un pequeño círculo a su alrededor cae dentro de la letra,
     // así los trazos quedan en una sola fila de dígitos y las aberturas (e, a, g, o) conservan aire
-    const rho = F * 0.032;
+    const rho = F * 0.02;
     const core = (x: number, y: number): boolean => {
       if (!inside(x, y)) return false;
       for (let k = 0; k < 8; k++) { const a = k * 0.7854; if (!inside(x + Math.cos(a) * rho, y + Math.sin(a) * rho)) return false; }
